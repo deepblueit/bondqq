@@ -24,7 +24,7 @@ function init(ctx){
  const button=(label,action,attrs="",cls="")=>`<button type="button" class="${cls}" data-p="${action}" ${attrs}>${label}</button>`;
  const helpBtn=id=>button((db.help[id]||0)>=2?"اسألي بابا":(db.help[id]||0)===1?"لسه مش فاهمة":"مش فاهمة","help",`data-q="${esc(id)}"`,"soft");
  function record(id,status){if(status==="right")delete db.help[id];let h=hist(id);db.history[id]={tries:(h.tries||0)+1,ok:(h.ok||0)+(status==="right"?1:0),last:status,needs:status!=="right",at:now()};}
- function markHelp(id){let h=hist(id);db.history[id]={...h,needs:true,last:"help",at:now()};if(db.active&&!db.active.finished&&db.active.ids.includes(id))db.active.assisted[id]=true;save();}
+ function markHelp(id){let h=hist(id);db.history[id]={...h,needs:true,last:"help",at:now()};if(db.active&&!db.active.finished&&db.active.ids.includes(id)){db.active.assisted[id]=true;}save();}
  function subset(sid,src="final",unit="",type="all"){return all.filter(q=>(sid==="all"||q.sid===sid)&&(src==="all"||q.source===src)&&(!unit||q.unit===unit)&&(type==="all"||(type==="objective"?obj(q):!obj(q))));}
  function statRow(sid){let qs=subset(sid,"all"),seen=qs.filter(q=>hist(q.id).tries||hist(q.id).needs).length,weak=qs.filter(q=>hist(q.id).needs).length,right=qs.filter(q=>hist(q.id).last==="right").length;return `<div class="p-stats"><div><strong>${qs.length}</strong><small>سؤال</small></div><div><strong>${seen}</strong><small>اتراجعوا</small></div><div><strong>${right}</strong><small>صح آخر مرة</small></div><div><strong>${weak}</strong><small>محتاجين مراجعة</small></div></div>`}
  function warn(){return warning?`<p role="alert" class="bad">${esc(warning)}</p>`:""}
@@ -41,7 +41,7 @@ function init(ctx){
  const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),duration=mode==="exam"?Math.max(25,Math.round(qs.filter(obj).length*1.5+qs.filter(q=>!obj(q)).length*5)):0;
  if(mode==="exam"&&db.clock){db.clock=null;save();refreshClock();}db.active={id,sid,mode,label,number,guideTask,ids:qs.map(q=>q.id),i:0,answers:{},assisted:{},graded:{},recorded:{},seed:id,start:now(),end:duration?now()+duration*60000:0,finished:false};save();location.hash=route(sid,"run");render();}
  function optionOrder(q,r){return shuffle(q.choices.map((_,i)=>i),rng(r.seed+"-"+q.id))}
- function resultStatus(q,r){let a=r.answers[q.id];if(r.assisted[q.id])return "help";if(a===undefined||a==="")return "skip";if(obj(q))return Number(a)===q.answer?"right":"wrong";return r.graded[q.id]===true?"right":r.graded[q.id]===false?"wrong":"pending";}
+ function resultStatus(q,r){let a=r.answers[q.id];if(a===undefined||a==="")return "skip";if(r.assisted[q.id])return "help";if(obj(q))return Number(a)===q.answer?"right":"wrong";return r.graded[q.id]===true?"right":r.graded[q.id]===false?"wrong":"pending";}
  function recordOnce(q,r){if(r.recorded[q.id])return;const status=resultStatus(q,r);if(["right","wrong","help"].includes(status)){record(q.id,status);r.recorded[q.id]=true;}}
  function finish(){let r=db.active;if(!r||r.finished)return;r.finished=true;r.ended=now();for(const id of r.ids)recordOnce(byQ.get(id),r);saveResult();render();}
  function saveResult(){const r=db.active;if(!r||!r.finished)return;let sum={right:0,wrong:0,help:0,skip:0,pending:0};for(const id of r.ids)sum[resultStatus(byQ.get(id),r)]++;const item={id:r.id,sid:r.sid,label:r.label,mode:r.mode,number:r.number,guideTask:r.guideTask||"",ended:r.ended,total:r.ids.length,...sum};db.runs=[item,...db.runs.filter(x=>x.id!==r.id)].slice(0,150);if(r.guideTask&&sum.pending===0&&(sum.skip===0||r.guideTask.startsWith("before:")))db.guide.done[r.guideTask]=true;save();}
@@ -107,6 +107,7 @@ function init(ctx){
      for(const id of ids){
        const u=byUnit[id];if(!u)continue;const sid=u.sid;
        if(!seen.has(sid)){seen.add(sid);if(!done["before:"+sid])return {kind:"before",sid,key:"before:"+sid,title:"اختبار صغير قبل "+subjectName(sid),desc:"5 أسئلة عشان نعرف إيه اللي محتاج شرح. مش مطلوب تكوني عارفة الإجابات."};}
+       const foundation=id==="eb-6"?"js":id==="stats-1"?"stats":null;if(foundation&&window.BondqFoundation&&!window.BondqFoundation.done(foundation))return {kind:"foundation",sid,unit:id,title:foundation==="js"?"البرمجة من أول سطر":"الإحصاء من أول فكرة",desc:foundation==="js"?"هنتعلم الكود في خطوات صغيرة قبل درس JavaScript.":"نظبط الأساس والأرقام قبل درس الإحصاء.",href:"#/foundation/"+foundation};
        if(!st.done[id])return {kind:"lesson",sid,unit:id,title:u.title,desc:subjectName(sid)+" · "+u.minutes+" دقيقة",href:lessonPath(sid,"u/"+id)};
        if(!done["unit:"+id])return {kind:"unit",sid,unit:id,key:"unit:"+id,title:"تدريب على "+u.title,desc:"كام سؤال على اللي لسه خلصتيه."};
        if(bySubject[sid].units.every(x=>st.done[x.id]&&done["unit:"+x.id])&&!done["after:"+sid])return {kind:"after",sid,key:"after:"+sid,title:"امتحان "+subjectName(sid),desc:"خلصتي دروس المادة. دلوقتي نموذج شامل وتصحيح."};
@@ -126,7 +127,7 @@ function init(ctx){
    db.guide.enabled=true;save();const n=guideNext();
    if(n.kind==="rest"){toast(n.desc);return}
    if(n.kind==="review"&&db.active?.finished){let r=db.active;let skipped=r.ids.filter(id=>resultStatus(byQ.get(id),r)==="skip");let pending=r.ids.some(id=>resultStatus(byQ.get(id),r)==="pending");if(!pending&&skipped.length){newRun(r.sid,"study",skipped.map(id=>byQ.get(id)),"كملي الأسئلة المتسابة",0,r.guideTask);return;}}
-   if(n.href){if(n.kind==="lesson"&&!db.clock)startClock("focus",db.prefs.focus);location.hash=n.href;render();window.scrollTo(0,0);return}
+   if(n.href){if(["lesson","foundation"].includes(n.kind)&&!db.clock)startClock("focus",db.prefs.focus);location.hash=n.href;render();window.scrollTo(0,0);return}
    let qs=[],mode="study",sid=n.sid||"all";
    if(n.kind==="before")qs=pick(subset(sid,"final","","objective"),5,n.key);
    else if(n.kind==="unit")qs=pick(subset(sid,"final",n.unit,"objective").filter(q=>!q.id.startsWith("lesson-quiz-")),5,n.key);
@@ -147,9 +148,9 @@ function init(ctx){
  }
  function augment(routeParts){let [a,s,c,u]=routeParts,main=document.querySelector("#main");if(!main)return;
  if(a==="s"&&c==="u"&&byUnit[u]){let cards=[...main.querySelectorAll(".card")],written=cards.find(x=>x.querySelector("#note")),quiz=cards.find(x=>x.querySelector("#feedback"));if(written)written.insertAdjacentHTML("beforeend",`<div class="row p-actions">${helpBtn("lesson-written-"+u)}<a class="button" href="${route(s)}">تدريب أكتر</a></div><div class="p-help-slot"></div>`);if(quiz)quiz.insertAdjacentHTML("beforeend",`<div class="row p-actions">${helpBtn("lesson-quiz-"+u)}${button("أسئلة على الدرس","unit-start",`data-unit="${u}"`)}</div><div class="p-help-slot"></div>`);}
- if(a==="s"&&!c&&bySubject[s]){let date=readState().exam?.[s];let box=`<section class="card section"><h2>قبل ما تبدأي وبعد ما تخلصي</h2>${date?`<p>موعد الامتحان: <b>${esc(date)}</b></p>`:""}<p>جربي اختبار تشخيصي صغير الأول. وبعد آخر درس حلي نموذج فاينل وراجعي الغلطات.</p><div class="row">${button("قبل المذاكرة · 10 أسئلة","diagnostic",`data-sid="${s}"`)}<a class="button primary" href="${route(s)}">امتحانات المادة</a><a class="button" href="${route(s,"mistakes")}">الغلطات</a></div></section>`;main.querySelector(".footer")?.insertAdjacentHTML("beforebegin",box);}
+ if(a==="s"&&!c&&bySubject[s]){let date=readState().exam?.[s];let box=`<section class="card section"><h2>قبل ما تبدأي وبعد ما تخلصي</h2>${s==="stats"||s==="eb"?`<p><a class="button" href="#/foundation/${s==="stats"?"stats":"js"}">${s==="stats"?"تأسيس الإحصاء":"تأسيس البرمجة"}</a></p>`:""}${date?`<p>موعد الامتحان: <b>${esc(date)}</b></p>`:""}<p>جربي اختبار تشخيصي صغير الأول. وبعد آخر درس حلي نموذج فاينل وراجعي الغلطات.</p><div class="row">${button("قبل المذاكرة · 10 أسئلة","diagnostic",`data-sid="${s}"`)}<a class="button primary" href="${route(s)}">امتحانات المادة</a><a class="button" href="${route(s,"mistakes")}">الغلطات</a></div></section>`;main.querySelector(".footer")?.insertAdjacentHTML("beforebegin",box);}
  if(!a){main.querySelector(".hero")?.insertAdjacentHTML("afterend",guidePanel());}
- if(db.guide.enabled&&a&&!(a==="practice"&&c==="run"&&db.active&&!db.active.finished)){
+ if(db.guide.enabled&&a&&a!=="foundation"&&a!=="lab"&&!(a==="practice"&&c==="run"&&db.active&&!db.active.finished)){
    main.querySelector(".footer")?.insertAdjacentHTML("beforebegin",guidePanel());
  }
  if(db.guide.enabled&&a==="s"&&c==="u"&&byUnit[u]){
@@ -171,7 +172,7 @@ function init(ctx){
  function click(e){let b=e.target.closest("[data-p]");if(!b)return;const act=b.dataset.p,r=db.active,q=current();
  if(act==="start"){const sid=document.querySelector("#p-sub").value,src=document.querySelector("#p-source").value,type=document.querySelector("#p-type").value,unit=document.querySelector("#p-unit").value,n=Number(document.querySelector("#p-count").value),pool=subset(sid,src,unit,type);newRun(sid,"study",pick(pool,n,now()),"حل سريع");}
  else if(act==="numbered"||act==="random-exam"){const sid=document.querySelector("#p-exam-sub").value,n=act==="random-exam"?1+Math.floor(Math.random()*200):Number(document.querySelector("#p-number").value);if(!Number.isInteger(n)||n<1||n>200){toast("اختاري رقم من 1 لـ200.");return}newRun(sid,"exam",makeExam(all,n,sid),"نموذج فاينل "+n,n);}
- else if(act==="answer"&&q&&obj(q)){if(r.mode==="study"&&r.answers[q.id]!==undefined)return;r.answers[q.id]=Number(b.dataset.i);if(r.mode==="study")recordOnce(q,r);save();render();}
+ else if(act==="answer"&&q&&obj(q)){if(r.mode==="study"&&r.answers[q.id]!==undefined){toast("إجابتك اتحفظت. جربي سؤال جديد أو ارجعي له من دفتر الغلطات.");return;}r.answers[q.id]=Number(b.dataset.i);if(r.mode==="study")recordOnce(q,r);save();render();}
  else if(act==="reveal-written"&&q){r.reveal=q.id;save();render();}
  else if(act==="grade"&&q){if(!r.answers[q.id])r.answers[q.id]="حل على ورقة";if(r.graded[q.id]===undefined){r.graded[q.id]=b.dataset.v==="1";recordOnce(q,r);save();}render();}
  else if(act==="result-grade"&&r?.finished&&r.ids.includes(b.dataset.q)){let id=b.dataset.q;if(r.graded[id]!==undefined){toast("السؤال اتصحح بالفعل.");return}r.graded[id]=b.dataset.v==="1";recordOnce(byQ.get(id),r);saveResult();render();}
@@ -193,7 +194,8 @@ function init(ctx){
  document.addEventListener("submit",e=>{if(e.target.id==="p-config")e.preventDefault()});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelector(".p-tour-overlay")?.remove()});
  const el=document.createElement("aside");el.id="p-clock";el.className="p-clock";el.setAttribute("aria-label","مؤقت المذاكرة والاستراحة");document.querySelector("header.top").after(el);refreshClock();setInterval(clockTick,1000);window.addEventListener("hashchange",()=>{document.querySelector(".p-tour-overlay")?.remove();refreshClock();});
- return {page,augment,refreshClock,helpBtn,guidePanel,stats:()=>({total:all.length,final:all.filter(q=>q.source==="final").length})};
+ function reset(){db={history:{},runs:[],active:null,prefs:{focus:50,rest:10},clock:null,tour:false,guide:{enabled:false,done:{}},help:{}};save();refreshClock();}
+ return {page,augment,refreshClock,helpBtn,guidePanel,reset,stats:()=>({total:all.length,final:all.filter(q=>q.source==="final").length})};
 }
 window.BondqPractice={init,bankFor,makeExam,pick};
 })();
