@@ -15,14 +15,19 @@ function validate(v,subjects){
  valid([45,50,60,90].includes(p.prefs.focus)&&[5,10,15].includes(p.prefs.rest));
  valid(p.clock===null||obj(p.clock)&&["focus","rest"].includes(p.clock.phase)&&Number.isFinite(p.clock.end));
  valid(map(p.help,(n,id)=>quiz.has(id)&&integer(n,3)&&n>0));
- valid(map(p.history,(h,id)=>quiz.has(id)&&obj(h)&&integer(h.tries)&&integer(h.ok)&&bool(h.needs)&&["right","wrong","help","new"].includes(h.last)));
- valid(Array.isArray(p.runs)&&p.runs.length<=150&&p.runs.every(r=>obj(r)&&sid(r.sid)&&typeof r.label==="string"&&["total","right","wrong","skip","help","pending","ended"].every(k=>integer(r[k]))));
+ valid(map(p.history,(h,id)=>quiz.has(id)&&obj(h)&&integer(h.tries)&&integer(h.ok)&&bool(h.needs)&&["right","wrong","help","new","skip"].includes(h.last)));
+ valid(Array.isArray(p.runs)&&p.runs.length<=1800&&p.runs.every(r=>obj(r)&&sid(r.sid)&&typeof r.label==="string"&&["total","right","wrong","skip","help","pending","ended"].every(k=>integer(r[k]))));
+ for(const saved of p.runs){
+  if(saved.detail===undefined)continue;
+  valid(Array.isArray(saved.detail)&&saved.detail.length===saved.total&&saved.detail.every(row=>Array.isArray(row)&&row.length===3&&quiz.has(row[0])&&(row[1]===null||integer(row[1])||typeof row[1]==="string")&&["right","wrong","skip","help","pending"].includes(row[2])));
+ }
  if(p.active!==null){
   const r=p.active;
   valid(obj(r)&&sid(r.sid)&&["exam","study"].includes(r.mode)&&bool(r.finished)&&typeof r.label==="string");
   valid(Array.isArray(r.ids)&&r.ids.length&&r.ids.every(id=>quiz.has(id))&&integer(r.i,r.ids.length-1));
   valid([r.assisted,r.graded,r.recorded].every(m=>map(m,(x,id)=>r.ids.includes(id)&&bool(x))));
   valid(map(r.answers,(x,id)=>r.ids.includes(id)&&(quiz.get(id).type==="written"?typeof x==="string"&&x.length<=5000:integer(x,quiz.get(id).choices.length-1))));
+  if(r.shown!==undefined)valid(map(r.shown,(x,id)=>r.ids.includes(id)&&bool(x)));
   valid(typeof r.seed==="string"&&typeof r.id==="string"&&integer(r.start)&&integer(r.end)&&integer(r.number));
  }
  for(const key of ["stats","js"]){

@@ -62,3 +62,33 @@
 .sp-date,.sp-mock{scroll-margin-top:92px}
 @media(max-width:610px){.sp-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.sp-strip button,.sp-past{flex-direction:row-reverse;gap:4px;min-height:44px}.sp-strip small{font-size:12px}.sp-strip b{font-size:16px}}
 @media print{.sp-strip{display:none}}
+/* The next lesson remains accessible when the suggested list is complete. */
+.sp-next,.sp-recap{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+ background:var(--paper);border:1px solid var(--line);padding:14px 18px;border-radius:17px;
+ margin-top:14px;
+}
+.sp-next{text-decoration:none;border-inline-start:5px solid var(--good)}
+.sp-next small{display:block;color:var(--good);font-size:14px}
+.sp-next b{font-size:19px}.sp-next>span{font-size:22px;color:var(--good)}
+.sp-next:hover,.sp-next:focus-visible{border-color:var(--good)}
+.sp-recap{flex-wrap:wrap;color:var(--good);font-weight:700;font-size:15px}
+.sp-near{border-inline-start:5px solid var(--good)}
+.sp-near>.eyebrow{color:var(--good);letter-spacing:0}
+.sp-hero .home-progress,.sp-day .meta{font-variant-numeric:tabular-nums}
+.sp-stock{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-block:10px 2px}
+.sp-stock i{display:block;height:34px;border-radius:4px;background:var(--good)}
+.sp-stock i.sold{background:transparent;border:2px dashed var(--muted)}
+.sp-sheet .button{max-width:100%}
+.p-old .p-result,.p-old summary,.p-explain,.p-question,.lessonlink{min-width:0;overflow-wrap:anywhere}
+.p-old summary{cursor:pointer;font-weight:bold}
+.p-explain li{margin-bottom:5px}
+#p-written[readonly]{background:var(--bg);color:var(--ink)}
+@media(max-width:520px){
+.sp-nav button,.sp-nav .button{min-height:44px}
+.sp-recap{padding:12px 13px;gap:8px}
+.sp-next{padding:12px 14px}.sp-next b{font-size:17px}
+.sp-form fieldset{min-width:0}.sp-form .sp-slot{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+.sp-date .lessonlink{gap:9px}
+.sp-sub .sp-links{margin-top:10px}
+}

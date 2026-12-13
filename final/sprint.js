@@ -1,110 +1,121 @@
-/* Dates are civil days in Cairo. Compute from the existing stores without writing on load. */
+/* Study by completed lessons, never by elapsed time. Existing local records are read in place. */
 (() => {
 "use strict";
-const dates=Array.from({length:8},(_,i)=>"2026-12-"+(13+i)), last=dates[6], mock=dates[7], first="2026-12-21";
-const order=("stats-1 stats-2 eis-1 stats-3 eis-2 eis-3 eis-4 eis-5 eis-6 eb-1 stats-4 pf-1 pf-2 pf-3 pf-4 eb-2 "+
- "stats-5 pf-5 eb-3 eb-4 eb-5 iti-1 iti-2 stats-6 eb-6 iti-3 iti-4 iti-5 iti-6 stats-7 eb-7 iti-7 iti-8 "+
- "risk-1 risk-2 risk-3 risk-4 stats-8 risk-5 risk-6 risk-7 risk-8 risk-9 risk-10 risk-11 risk-12").split(" ");
+const dates=Array.from({length:8},(_,i)=>"2026-12-"+(13+i)),goal=dates[5],last=dates[6],mock=dates[7],first="2026-12-21";
+// Fill only from a confirmed timetable. Personal date corrections stay local.
+const published={exam:{},reviews:{}};
+const order=[
+ "stats-1 stats-2 eis-1 eis-2 eis-3 risk-1 risk-2 risk-3",
+ "stats-3 iti-1 iti-2 eb-1 eb-2 eis-4 eis-5 eis-6",
+ "stats-4 pf-1 pf-2 eb-3 eb-4 risk-4 risk-5 risk-6",
+ "stats-5 stats-6 iti-3 iti-4 iti-5 risk-7 risk-8 pf-3",
+ "stats-7 pf-4 pf-5 eb-5 eb-6 eb-7 risk-9 risk-10",
+ "stats-8 iti-6 iti-7 iti-8 risk-11 risk-12"
+].join(" ").split(" ");
 const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>i+a);
 const steps={"stats-1":[0,1,2],"eb-6":range(0,9),"eb-7":range(10,12)};
 for(let n=2;n<=8;n++)steps["stats-"+n]=[n+1];
 const span=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
 const valid=x=>typeof x==="string"&&/^\d{4}-\d\d-\d\d$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const fmt=d=>new Intl.DateTimeFormat("ar-EG-u-nu-latn",{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"}).format(new Date(d));
-const qty=n=>n===1?"درس واحد":n===2?"درسين":n+" دروس";
-const duration=n=>n<60?n+" د":Math.floor(n/60)+" س"+(n%60?" و"+n%60+" د":"");
-const sum=(a,fn)=>a.reduce((s,x)=>s+fn(x),0);
+const qty=n=>n===1?"درس واحد":n===2?"درسين":n+(n<=10?" دروس":" درس");
 function clean(v,subs){
- const w={reviews:{},slots:{}};
- for(const s of subs){const x=v?.reviews?.[s.id];if(valid(x))w.reviews[s.id]=x;}
+ const w={reviews:{},slots:{},sat:{}};
+ for(const {id} of subs){
+   if(valid(v?.reviews?.[id]))w.reviews[id]=v.reviews[id];
+   if(valid(v?.sat?.[id]))w.sat[id]=v.sat[id];
+ }
+ // Retain previous preferences for backup compatibility. They never limit a day.
  for(const d of dates){const x=v?.slots?.[d];if(Number.isInteger(x)&&x>=0&&x<=600)w.slots[d]=x;}
  return w;
 }
-const base=(st,d)=>d===dates[0]?Math.min(150,st.minutes):st.minutes;
-const room=(st,d)=>st.week?.slots?.[d]??base(st,d);
-const examOf=(st,id)=>valid(st.exam?.[id])&&st.exam[id]>=first?st.exam[id]:"";
-const reviewOf=(st,id)=>st.week?.reviews?.[id]||"";
+const examOf=(st,id)=>valid(st.exam?.[id])&&st.exam[id]>=first?st.exam[id]:published.exam[id]||"";
+const reviewOf=(st,id)=>st.week?.reviews?.[id]||published.reviews[id]||"";
 function priority(st,now,id){
- const review=reviewOf(st,id),exam=examOf(st,id);
- return [review,exam].filter(x=>x&&x>=now).sort()[0]||"9999";
+ const r=reviewOf(st,id);return r&&r>=now?r:examOf(st,id)||"9999";
 }
-// Minimise overload, then imbalance, with contiguous slices so prerequisites stay in order.
-function split(work,bins){
- if(!work.length||!bins.length)return;
- const cum=[0];for(const x of work)cum.push(cum.at(-1)+x.cost);
- const total=cum.at(-1),N=work.length;
- let cap=0,used=0;
- for(const b of bins){cap+=b.cap;used++;if(cap>=total*1.05)break;}
- let best=[0],back=[];
- for(const b of bins.slice(0,used)){
-  const vals=[],cut=[],target=total*b.cap/cap;
-  for(let j=0;j<=N;j++){
-   vals[j]=Infinity;
-   for(let i=0;i<=j;i++){
-    const load=cum[j]-cum[i],cost=best[i]+(load-target)**2+150*Math.max(0,load-Math.max(b.cap,target))**2;
-    if(cost<vals[j]){vals[j]=cost;cut[j]=i;}
-   }
-  }
-  back.push(cut);best=vals;
- }
- let end=N;
- for(let i=used-1;i>=0;i--){let j=back[i][end];bins[i].items=work.slice(j,end);end=j;}
-}
+const isSat=(st,id)=>!!examOf(st,id)&&st.week?.sat?.[id]===examOf(st,id);
 function build(subs,st,now,foundation={},dayOf=iso=>iso.slice(0,10)){
  const ordered=subs.flatMap(s=>s.units).sort((a,b)=>priority(st,now,a.sid).localeCompare(priority(st,now,b.sid))||order.indexOf(a.id)-order.indexOf(b.id));
  const completed=ordered.filter(u=>st.done[u.id]),finished=completed.filter(u=>dayOf(st.done[u.id])===now);
  const work=ordered.filter(u=>!st.done[u.id]).map(u=>{
    const track=u.sid==="stats"?"stats":"js",todo=(steps[u.id]||[]).filter(i=>!foundation[track]?.done?.includes(i));
-   return {u,track,todo,cost:u.minutes+3*todo.length};
+   return {u,track,todo};
  });
- const bins=dates.slice(0,7).filter(d=>d>=now).map(d=>{
-   const available=room(st,d),spent=d===now?sum(finished,u=>u.minutes):0;
-   const reserve=available>=240?42:available>=60?25:available>=30?10:0;
-   return {d,available,spent,reserve,cap:Math.max(0,available-spent-reserve),items:[]};
- });
- const live=bins.filter(b=>b.cap>0);
- split(work,live);
+ const bins=dates.slice(0,7).filter(d=>d>=now).map(d=>({d,items:[],ids:[]}));
+ const early=Math.max(1,bins.filter(b=>b.d<=goal).length);
+ const count=(work.length+finished.length)>early*9?Math.max(1,bins.length):early;
+ const size=Math.max(8,Math.ceil((work.length+finished.length)/count));
+ let i=0;
  for(const b of bins){
-   b.load=sum(b.items,x=>x.cost);
-   b.extra=Math.max(0,b.load-b.cap);
-   b.ids=[...(b.d===now?finished.map(u=>u.id):[]),...b.items.map(x=>x.u.id)];
+  const done=b.d===now?finished.map(u=>u.id):[];
+  const target=b.d===last?work.length:Math.max(0,size-done.length);
+  b.items=work.slice(i,i+target);i+=b.items.length;b.ids=done;
  }
- const need=sum(work,x=>x.cost),lessons=sum(work,x=>x.u.minutes);
- const excess=live.length?sum(live,b=>b.extra):need;
- return {now,completed,finished,work,need,lessons,excess,bins,current:bins.find(b=>b.d===now),unassigned:live.length?[]:work};
+ return {now,completed,finished,work,bins,current:bins.find(b=>b.d===now),unassigned:work.slice(i)};
 }
 function schedule(st=state){
  return build(subjects,st,today(),window.BondqFoundation?.snapshot(),iso=>dateKey(new Date(iso)));
 }
-const dayKey=d=>"dec:day:"+d;
 const paperKey=(s,k)=>"dec:paper:"+s+":"+k;
-const dbNow=()=>P.snapshot?.()||{guide:{done:{}},history:{},runs:[]};
-const weakness=(db,s)=>Object.entries(db.history).filter(([id,h])=>h.needs&&question(id)?.sid===s).length;
+const dbNow=()=>P.snapshot?.()||{guide:{done:{}},history:{},runs:[],prefs:{rest:10}};
 let qmap;
-function question(id){qmap??=new Map([...(window.BONDQ_EXTRA_BANK||[]),...subjects.flatMap(s=>s.mock.map((v,i)=>({sid:s.id,id:"lesson-mock-"+s.id+"-"+i}))),...units.flatMap(u=>["lesson-written-","lesson-quiz-"].map(k=>({id:k+u.id,sid:u.sid,unit:u.id})))].map(q=>[q.id,q]));return qmap.get(id);}
-function papers(st,db,now){
- const chosen=subjects.filter(s=>!examOf(st,s.id)||examOf(st,s.id)>=now);
- return (chosen.length?chosen:[...subjects]).sort((a,b)=>{
-  const date=s=>examOf(st,s.id)||"9999";
-  return date(a).localeCompare(date(b))||weakness(db,b.id)-weakness(db,a.id);
- });
+function question(id){
+ qmap??=new Map(BondqPractice.bankFor({subjects},window.BONDQ_EXTRA_BANK).map(q=>[q.id,q]));
+ return qmap.get(id);
 }
+const weakness=(db,s)=>Object.entries(db.history).filter(([id,h])=>h.needs&&question(id)?.sid===s).length;
+function papers(st,db,now){
+ const date=s=>examOf(st,s.id)||"9999";
+ const n=s=>db.runs.filter(r=>r.sid===s.id&&r.mode==="exam"&&r.total>r.skip).length;
+ return subjects.filter(s=>date(s)>=now&&!isSat(st,s.id)).sort((a,b)=>date(a).localeCompare(date(b))||n(a)-n(b)||weakness(db,b.id)-weakness(db,a.id));
+}
+const attempts=(db,id,k)=>db.runs.filter(r=>r.mode==="exam"&&r.sid===id&&r.guideTask===paperKey(id,k));
+function hasTried(db,id,k){
+ const a=attempts(db,id,k);return a.length?a.some(r=>r.total>r.skip&&!r.pending):!!db.guide.done[paperKey(id,k)];
+}
+function dayPool(sc){
+ const ids=new Set(sc.finished.map(u=>u.id));
+ if(!ids.size)return [];
+ question("");return [...qmap.values()].filter(q=>q.source==="final"&&q.type!=="written"&&ids.has(q.unit));
+}
+const dayKey=sc=>"dec:day:"+sc.now+":"+sc.finished.map(u=>u.id).sort().join(",");
 function next(st,db){
- const sc=schedule(st),{now,current:b}=sc,done=db.guide.done;
+ const sc=schedule(st),{now,current:b}=sc;
  if(now<=last){
-  if(b?.items.length){
-   const {u,todo,track}=b.items[0];
-   const hint=todo.length?" · لو محتاجة تأسيس، افتحيه من أول الدرس.":"";
-   return {kind:"lesson",title:u.title,desc:bySubject[u.sid].title+" · "+u.minutes+" دقيقة"+hint,href:path(u.sid,"u/"+u.id)};
+  const firstItem=sc.work[0];
+  if(firstItem){
+   const {u,todo}=firstItem;
+   return {kind:"lesson",title:u.title,desc:bySubject[u.sid].title+" · "+(b&&!b.items.length?"سبقْتي الخطة، تقدري تكمّلي دلوقتي.":todo.length?"التأسيس متاح جوّه الدرس لو محتاجاه.":"الدرس "+u.n+" من "+bySubject[u.sid].units.length),href:path(u.sid,"u/"+u.id)};
   }
-  if(b?.ids.length&&!done[dayKey(now)])return {kind:"sprint",task:"day",sid:"all",date:now,title:"ثبّتي شغل النهارده",desc:"8 أسئلة على الدروس اللي خلصتيها، مع تفسير الإجابات."};
-  if(sc.work.length)return {kind:"plan",title:sc.unassigned.length?"راجعي الوقت المتاح":"بصي على باقي الأسبوع",desc:sc.unassigned.length?"لسه فيه دروس محتاجة وقت. عدّلي الدقائق حسب ظروفك.":"لو عندك وقت، تقدري تبدأي أول درس من بكرة.",href:"#/plan"};
+  if(dayPool(sc).length&&!db.guide.done[dayKey(sc)])return {kind:"sprint",task:"day",sid:"all",date:now,title:"خلصتي الدروس الستة والأربعين",desc:"راجعي اللي خلّصتيه النهارده بأسئلة قصيرة، أو ابدئي المحاكاة."};
  }
- const candidates=papers(st,db,now);
- for(const k of ["A","B"])for(const s of candidates)if(!done[paperKey(s.id,k)])
-  return {kind:"sprint",task:k,sid:s.id,title:"نموذج "+(k==="A"?"أ":"ب")+" · "+s.title,desc:"محاكاة تدريبية · 18 سؤال في 34 دقيقة. صحّحي المقالي بعد التسليم."};
- if(Object.values(db.history).some(h=>h.needs))return {kind:"sprint",task:"weak",sid:"all",title:"جرّبي أسئلة على نقط ضعفك",desc:"هنبدأ بأفكار الأسئلة اللي احتاجت مراجعة."};
- return {kind:"finals",title:"اختاري تدريب للمراجعة",desc:"راجعي درجاتك أو افتحي نموذج إضافي.",href:"#/finals"};
+ const choices=papers(st,db,now),near=choices.filter(s=>examOf(st,s.id));
+ const dated=now>=first&&near.length;
+ const candidates=dated?near.filter(s=>examOf(st,s.id)===examOf(st,near[0].id)):choices;
+ if(!candidates.length)return {kind:"finals",title:"خلصت مواعيد الجدول المسجّلة",desc:"كل النماذج والنتايج متاحة للمراجعة.",href:"#/finals"};
+ for(const k of ["A","B"])for(const s of candidates)if(!hasTried(db,s.id,k))
+  return {kind:"sprint",task:k,sid:s.id,title:"نموذج "+(k==="A"?"أ":"ب")+" · "+s.title,desc:(examOf(st,s.id)?fmt(examOf(st,s.id))+" · ":"")+"18 سؤال، والتصحيح بعد التسليم."};
+ const s=candidates[0],latest=db.runs.find(r=>r.sid===s.id);
+ if(weakness(db,s.id)&&latest?.mode==="exam")return {kind:"sprint",task:"weak",sid:s.id,title:"راجعي غلطاتك في "+s.title,desc:"هنبدأ بسؤال على نفس الفكرة لو ليه بديل، وبعدها جرّبي نموذج جديد."};
+ return {kind:"sprint",task:"more",sid:s.id,title:"نموذج تاني · "+s.title,desc:"هنختار من نماذج المادة ونقلّل تكرار أسئلة آخر محاولة."};
+}
+// Keep the identities and keys of the 200 existing papers. Choose a different number
+// first, then minimise recent overlap and prefer questions the student hasn't tried.
+function more(all,db,sid,makeExam){
+ const previous=db.runs.filter(x=>x.sid===sid&&x.mode==="exam"),used=new Map();
+ for(const r of previous)if(r.number>0)used.set(r.number,(used.get(r.number)||0)+1);
+ const lastIds=new Set((previous[0]?.detail||[]).map(x=>x[0]));
+ if(!lastIds.size&&db.active?.finished&&db.active.sid===sid)db.active.ids.forEach(id=>lastIds.add(id));
+ const options=range(1,200).filter(n=>n!==previous[0]?.number);
+ const min=Math.min(...options.map(n=>used.get(n)||0));
+ let best=null;
+ for(const n of options.filter(n=>(used.get(n)||0)===min).slice(0,20)){
+   const qs=makeExam(all,n,sid);
+   const cost=qs.reduce((a,q)=>a+Number(lastIds.has(q.id))*4+Number(!!db.history[q.id]?.tries),0)/qs.length;
+   if(!best||cost<best.cost)best={sid,qs,cost,mode:"exam",number:n,key:"",label:"نموذج "+n+" · "+bySubject[sid].title};
+ }
+ return best;
 }
 function choose(all,db,pick,task,sid,date,st=state){
  const sc=schedule(st);
@@ -117,16 +128,17 @@ function choose(all,db,pick,task,sid,date,st=state){
  };
  let qs=[],label="",key="",mode="study";
  if(task==="day"){
-  const b=sc.bins.find(b=>b.d===date);
-  if(!b?.ids.length)return null;
-  const arr=basePool.filter(q=>q.type!=="written"&&b.ids.includes(q.unit));
-  qs=fresh(arr,8);label="تثبيت · "+fmt(date);if(date===sc.now)key=dayKey(date);
+  if(date!==sc.now)return null;
+  const arr=dayPool(sc);
+  qs=fresh(arr,8);label="تثبيت · "+fmt(date);key=dayKey(sc);
+ }else if(task==="more"&&isSubject){
+   return more(all,db,sid,BondqPractice.makeExam);
  }else if(task==="weak"){
   const recent=new Set(db.active?.finished?db.active.ids:[]);
   const needs=pool.filter(q=>db.history[q.id]?.needs),focus=needs.filter(q=>recent.has(q.id));
   const bad=focus.length?focus:needs;
-  const ids=new Set(bad.map(q=>q.id)),unit=new Set(bad.map(q=>q.sid+"/"+q.unit)),family=new Set(bad.map(BondqPapers.skill).filter(Boolean));
-  const variants=pool.filter(q=>!ids.has(q.id)&&["final","sheet","parallel"].includes(q.source)&&(unit.has(q.sid+"/"+q.unit)||ids.has(q.parentId)||family.has(BondqPapers.skill(q))));
+  const ids=new Set(bad.map(q=>q.id)),unit=new Set(bad.map(q=>q.sid+"/"+lessonFor(q))),family=new Set(bad.map(BondqPapers.skill).filter(Boolean));
+  const variants=pool.filter(q=>!ids.has(q.id)&&["final","sheet","parallel"].includes(q.source)&&(unit.has(q.sid+"/"+lessonFor(q))||ids.has(q.parentId)||family.has(BondqPapers.skill(q))));
   const similar=variants.filter(q=>ids.has(q.parentId)||family.has(BondqPapers.skill(q)));
   const related=variants.filter(q=>!similar.includes(q));
   qs=fresh(similar,Math.min(10,Math.max(3,family.size*2)));
@@ -136,7 +148,7 @@ function choose(all,db,pick,task,sid,date,st=state){
  }else if(!isSubject)return null;
  else if(task==="A"||task==="B"){
   qs=task==="A"?pool.filter(q=>q.source==="intensive"):
-    [["mcq",12],["tf",4],["written",2]].flatMap(([t,n])=>pick(basePool.filter(q=>q.type===t&&(t!=="written"||q.keys?.length)),n,"decB-"+sid+"-"+t));
+    [["mcq",12],["tf",4],["written",2]].flatMap(([t,n])=>pick(basePool.filter(q=>q.type===t&&(t!=="written"||q.kind==="case")),n,"decB-"+sid+"-"+t));
   if(qs.length!==18)return null;
   label="محاكاة "+(task==="A"?"أ":"ب")+" · "+bySubject[sid].title;mode="exam";key=paperKey(sid,task);
  }else if(task==="warm"){
@@ -149,92 +161,118 @@ function choose(all,db,pick,task,sid,date,st=state){
 }
 const btn=(task,label,sid="all",d="",main=false)=>`<button class="sp-btn ${main?"primary":""}" data-p="sprint" data-task="${task}" data-sid="${sid}" data-date="${d}">${label}</button>`;
 const jump=(url,label,primary=false)=>`<a class="button ${primary?"primary":""}" href="#/${url}">${label}</a>`;
-const head=n=>n>0?"فاضل "+(n===1?"يوم":n===2?"يومين":n+" أيام")+" على الفاينل":n===0?"النهارده بداية الفاينل":"فترة الامتحانات";
-function home(){
- const sc=schedule(),n=span(sc.now,first),b=sc.current;
- const copy=sc.now<mock?(!sc.work.length?"خلّصتي كل دروس الموقع. تقدري تبدأي المحاكاة من دلوقتي.":(b?.items.length?"فاضلك النهارده "+qty(b.items.length)+" · "+duration(b.load)+" تقريبًا. ":"")+"هدفنا نخلص السبت 19 ونسيب الأحد 20 للحل."):sc.now===mock?"النهارده للحل وتصحيح الغلطات. ابدئي بأقرب مادة.":"ابدئي بالمادة الأقرب وراجعي الأسئلة اللي وقفت معاكي.";
- return `<div class="hero sp-hero"><div class="eyebrow">${head(n)} · 21 ديسمبر</div><h1>أهلًا يا بندق</h1><p>${copy}</p><div class="home-progress"><span>${fmt(sc.now)}</span><span>${sc.completed.length} من ${units.length} درس</span></div>${bar(sc.completed.length,units.length)}<div class="row sp-nav">${jump('plan','خطة الأسبوع',true)}${jump('finals','محاكاة الفاينل')}</div></div>${sc.excess&&sc.now<mock?`<a class="sp-warn" href="#/plan">الوقت محتاج تعديل · شوفي الأيام اللي محتاجة وقت زيادة ←</a>`:""}`;
-}
-function form(){
- return `<h2>الوقت والمواعيد</h2><form id="settings" class="sp-form"><div class="field"><label for="minutes">الوقت اليومي بالدقائق شامل الحل والراحة</label><input id="minutes" type="number" min="60" max="600" required value="${state.minutes}"></div>
- <details open><summary>وقت مختلف ليوم معيّن</summary><p class="meta">سيبي الخانة فاضية للوقت اليومي. حطّي 0 لو اليوم مش متاح. يوم 13 بالليل بنحسب لحد 150 دقيقة تلقائيًا. اخصمي وقت المراجعات والمواصلات من المتاح.</p>
- ${dates.map(d=>`<div class="sp-slot"><label for="slot-${d}">${fmt(d)}</label><input type="number" inputmode="numeric" id="slot-${d}" min="0" max="600" placeholder="${base(state,d)}" value="${state.week?.slots?.[d]??""}"></div>`).join("")}</details>
- <h3>مواعيد المواد</h3><p class="meta">اكتبي المواعيد المؤكدة بس. المراجعة الأقرب بتقدّم دروس المادة، والامتحان الأقرب بيحدّد ترتيب المحاكاة. سيبي الميعاد اللي لسه ما نزلش فاضي.</p>
- ${subjects.map(s=>`<fieldset><legend>${E(s.title)}</legend>${["r","e"].map(k=>`<div class="sp-slot"><label for="${k}-${s.id}">${k==="r"?"المراجعة":"الامتحان"}</label><input type="date" id="${k}-${s.id}" ${k==="e"?'min="2026-12-21"':""} value="${E(k==="r"?reviewOf(state,s.id):examOf(state,s.id))}"></div>`).join("")}</fieldset>`).join("")}
- <div class="row"><button class="primary" type="submit">حفظ المواعيد والوقت</button>${jump("plan","الخطة")}</div></form>`;
-}
-function readForm(){
- const slots={},reviews={},exam={};
- for(const d of dates){const v=$("#slot-"+d).value;if(v!=="")slots[d]=Number(v);}
- for(const s of subjects){reviews[s.id]=$("#r-"+s.id).value;exam[s.id]=$("#e-"+s.id).value;}
- return {week:{slots,reviews},exam,minutes:Number($("#minutes").value)};
-}
-function subjectDates(s){
- const r=reviewOf(state,s.id),e=examOf(state,s.id);
- return [r?"المراجعة "+fmt(r):"",e?"الامتحان "+fmt(e):""].filter(Boolean).join(" · ");
-}
-function warmup(now){
- const upcoming=subjects.filter(s=>reviewOf(state,s.id)>=now).sort((a,b)=>reviewOf(state,a.id).localeCompare(reviewOf(state,b.id)));
- return upcoming.length?`<section class="card section"><h2>مراجعاتك الجاية</h2>${upcoming.map(s=>`<div class="spread sp-line"><div><b>${E(s.title)}</b><div class="meta">${fmt(reviewOf(state,s.id))}</div></div>${btn("warm","10 أسئلة قبلها",s.id)}</div>`).join("")}</section>`:"";
-}
-function dayCard(b,sc,db){
- const now=b.d===sc.now,done=db.guide.done[dayKey(b.d)],sids=[...new Set(b.items.map(x=>x.u.sid))];
- const pace=b.ids.length?`${b.items.length?duration(b.load)+" للمذاكرة":"شرح اليوم خلص"}${b.spent?" · أنجزتي حوالي "+duration(b.spent):""}${b.reserve?" · "+b.reserve+" د للحل والراحة":""}`:b.available?"وقت احتياطي للمراجعة":"اليوم مش متاح للمذاكرة";
- const note=b.extra?`<p class="sp-warn">عشان تخلصي الجزء ده في نفس اليوم محتاجة ${duration(b.extra)} زيادة. زوّدي وقته أو وقت يوم قبله.</p>`:"";
- const f=[...new Set(b.items.filter(x=>x.todo.length).map(x=>x.track))];
- return `<details id="sp-${b.d}" class="card sp-date ${now?"sp-today":""}" ${now?"open":""}><summary><span class="spread"><b>${now?"النهارده · ":""}${fmt(b.d)}</b><span class="chip">${b.items.length?qty(b.items.length):"مراجعة"}${b.extra?" · +"+b.extra+" د":""}</span></span><span class="meta">${pace}</span>${sids.length?`<span class="sp-list">${sids.map(s=>E(bySubject[s].title)).join(" · ")}</span>`:""}</summary>${note}
- ${now&&sc.finished.length?`<p class="sp-good">✓ خلّصتي ${sc.finished.length} من دروس النهارده. اتحسبوا في وقتك.</p>`:""}
- ${f.length?`<div class="row">${f.map(t=>jump("foundation/"+t,t==="stats"?"تأسيس الإحصاء":"تأسيس البرمجة")).join("")}</div><p class="meta">لو الفكرة جديدة عليكي، ابدئي بخطوة التأسيس بتاعتها قبل الدرس.</p>`:""}
- ${b.items.map(x=>lessonLink(x.u)).join("")}
- <div class="row sp-nav">${b.ids.length?btn("day",done?"✓ جولة تانية":"حل اليوم · 8 أسئلة","all",b.d,true):jump("finals","اختاري تدريب")}${b.ids.length?`<button data-p="rest" data-min="${db.prefs.rest}">استراحة ${db.prefs.rest} د</button>`:""}</div></details>`;
-}
-function paperStatus(db,s,k){
- const key=paperKey(s,k),r=db.runs.find(x=>x.guideTask===key&&x.mode==="exam");
- if(!r)return db.guide.done[key]?"✓ خلص":"";
- return (db.guide.done[key]?"✓ ":"")+r.right+"/"+r.total+(r.pending?" · صحّحي المقالي":r.skip?" · متساب "+r.skip:"");
-}
-function simulation(sc,db){
- const list=papers(state,db,sc.now),remaining=list.filter(s=>!db.guide.done[paperKey(s.id,"A")]);
- const mins=remaining.length*44+Math.max(0,remaining.length-1)*5,available=room(state,mock);
- const live=sc.now>=first;
- return `<section class="card section sp-mock" tabindex="-1" id="sp-2026-12-20"><span class="eyebrow">${live?"بداية الفاينل · 21 ديسمبر":"الأحد 20 ديسمبر"}</span><h2>${live?"راجعي قبل الامتحان":"يوم الحل وتصحيح الغلطات"}</h2>
- <p>ابدئي بنموذج أ لكل مادة. خصّصي 34 دقيقة للحل و10 للتصحيح، وخدي 5 دقايق بين كل مادتين. سيبي ب لدرس محتاج تدريب زيادة.</p>
- ${!live&&mins?`<p class="meta">المتبقي من نماذج أ حوالي ${duration(mins)} من ${duration(available)} متاحين يوم الأحد.</p>${mins>available?`<p class="sp-warn">محتاجة ${duration(mins-available)} زيادة. ابدئي بنموذج لمادة خلصتيها قبل الأحد أو عدّلي الوقت.</p>`:""}`:""}
- ${list.map(s=>`<div class="sp-line"><div class="spread"><a href="#/finals/${s.id}"><b>${E(s.title)}</b></a><span class="meta">${paperStatus(db,s,"A")||"أ · 18 سؤال"}</span></div>${subjectDates(s)?`<small>${subjectDates(s)}</small>`:""}</div>`).join("")}
- <div class="row sp-nav">${jump("finals","افتحي المحاكاة",true)}${jump("practice/all/mistakes","دفتر الغلطات")}</div></section>`;
-}
 function weekStrip(sc){
  if(sc.now>=mock)return "";
  const now=sc.now;
  return `<nav class="sp-strip" aria-label="اختاري يوم المذاكرة">${dates.map((d,i)=>{
   const b=sc.bins.find(x=>x.d===d);
   const name=["أحد","اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت","حل"][i];
-  const copy=d===mock?"محاكاة":b?.extra?"وقت زيادة":b?.items.length?qty(b.items.length):b?.available?"مراجعة":"راحة";
-  return d<now?`<span class="sp-past"><small>${name}</small><b>${13+i}</b></span>`:`<button type="button" data-sp-day="${d}" ${d===now?'aria-current="date"':""} aria-label="${fmt(d)}، ${copy}" class="${b?.extra?"sp-short":""}"><small>${name}</small><b>${13+i}</b></button>`;
+  const copy=d===mock?"محاكاة":b?.items.length?qty(b.items.length):"مراجعة";
+  return d<now?`<span class="sp-past"><small>${name}</small><b>${13+i}</b></span>`:`<button type="button" data-sp-day="${d}" ${d===now?'aria-current="date"':""} aria-label="${fmt(d)}، ${copy}"><small>${name}</small><b>${13+i}</b></button>`;
  }).join("")}</nav>`;
 }
 if(typeof document!=="undefined")document.addEventListener("click",ev=>{
+ const sat=ev.target.closest("[data-sat]")?.dataset.sat;
+ if(sat&&Object.hasOwn(bySubject,sat)&&examOf(state,sat)===today()){
+  state.week=clean(state.week,subjects);
+  if(isSat(state,sat))delete state.week.sat[sat];else state.week.sat[sat]=today();
+  save();render();return;
+ }
  const b=ev.target.closest("[data-sp-day]");if(!b)return;
  const day=document.getElementById("sp-"+b.dataset.spDay);
  if(!day)return;
  if(day.tagName==="DETAILS")day.open=true;
  day.scrollIntoView({block:"start"});(day.querySelector("summary")||day).focus({preventScroll:true});
 });
+function home(){
+ const sc=schedule(),todayGoal=sc.current?.items.length||0;
+ const copy=sc.now>=mock?"ابدئي بالمادة الأقرب. بعد التصحيح، ارجعي للأسئلة اللي وقفت معاكي.":!sc.work.length?"خلّصتي كل الدروس. ابدئي بنموذج في المادة اللي محتاجة تثبيت.":todayGoal?"فاضل "+qty(todayGoal)+" في خطة النهارده. لو حابة تسبقي الخطة، كمّلي عادي.":"خلصتي خطة النهارده. تقدري تكمّلي الدرس اللي بعده أو تراجعي اللي خلصتيه.";
+ return `<div class="hero sp-hero"><div class="eyebrow">${fmt(sc.now)} · ${sc.now<first?"الفاينل 21 ديسمبر":"فترة الامتحانات"}</div><h1>أهلًا يا بندق</h1><p>${copy}</p><div class="home-progress"><span>${sc.completed.length} من ${units.length} درس</span><span>${subjects.filter(s=>count(s)===s.units.length).length} من 6 مواد</span></div>${bar(sc.completed.length,units.length)}<div class="row sp-nav">${jump("plan",sc.now>=mock?"خطة المراجعة":"خطة الأسبوع",true)}${jump("finals","محاكاة الفاينل")}</div></div>${daily(sc,dbNow())}`;
+}
+function form(){
+ return `<h2>مواعيد المواد</h2><form id="settings" class="sp-form">
+ <p class="meta">سيبي المواعيد اللي لسه ما نزلتش فاضية. المراجعة الأقرب بتقدّم دروس المادة، والامتحان الأقرب بيقدّم نماذجها. مفيش حد يومي للمذاكرة.</p>
+ ${subjects.map(s=>`<fieldset><legend>${E(s.title)}</legend>${["r","e"].map(k=>`<div class="sp-slot"><label for="${k}-${s.id}">${k==="r"?"المراجعة":"الامتحان"}</label><input type="date" id="${k}-${s.id}" ${k==="e"?'min="2026-12-21"':""} value="${E(k==="r"?reviewOf(state,s.id):examOf(state,s.id))}"></div>`).join("")}</fieldset>`).join("")}
+ <div class="row"><button class="primary" type="submit">حفظ المواعيد</button>${jump("plan","الخطة")}</div></form>`;
+}
+function readForm(){
+ const week=clean(state.week,subjects),exam={};week.reviews={};
+ for(const s of subjects){
+  const r=$("#r-"+s.id).value,e=$("#e-"+s.id).value;
+  if(r)week.reviews[s.id]=r;if(e)exam[s.id]=e;
+  if(week.sat[s.id]!==e)delete week.sat[s.id];
+ }
+ return {week,exam};
+}
+function subjectDates(s){
+ const r=reviewOf(state,s.id),e=examOf(state,s.id);
+ return [r&&r>=today()?"المراجعة "+fmt(r):"",e?"الامتحان "+fmt(e):""].filter(Boolean).join(" · ");
+}
+function warmup(now){
+ const upcoming=subjects.filter(s=>reviewOf(state,s.id)>=now).sort((a,b)=>reviewOf(state,a.id).localeCompare(reviewOf(state,b.id)));
+ return upcoming.length?`<section class="card section"><h2>مراجعاتك الجاية</h2>${upcoming.map(s=>`<div class="spread sp-line"><div><b>${E(s.title)}</b><div class="meta">${fmt(reviewOf(state,s.id))}</div></div>${btn("warm","10 أسئلة قبلها",s.id)}</div>`).join("")}</section>`:"";
+}
+function daily(sc,db){
+ const n=Math.min(8,dayPool(sc).length);if(!n)return "";
+ const done=db.guide.done[dayKey(sc)];
+ return `<div class="sp-recap"><span>✓ خلّصتي ${qty(sc.finished.length)} النهارده</span> ${btn("day",done?"جولة تانية":"ثبّتي اللي خلصتيه · "+n+" أسئلة","all",sc.now)}</div>`;
+}
+function nextLesson(sc){
+ if(!sc.work.length)return "";
+ const u=sc.work[0].u;
+ return `<a href="${path(u.sid,'u/'+u.id)}" class="sp-next"><div><small>${sc.current?.items.length?"ابدئي من هنا":"لو حابة تسبقي الخطة"} · ${E(bySubject[u.sid].title)}</small><b>${E(u.title)}</b></div><span>←</span></a>`;
+}
+function dayCard(b,sc,db){
+ const now=b.d===sc.now,sids=[...new Set(b.items.map(x=>x.u.sid))];
+ const f=[...new Set(b.items.filter(x=>x.todo.length).map(x=>x.track))];
+ return `<details id="sp-${b.d}" class="card sp-date ${now?"sp-today":""}" ${now?"open":""}><summary><span class="spread"><b>${now?"النهارده · ":""}${fmt(b.d)}</b><span class="chip">${b.items.length?qty(b.items.length):b.d===last?"احتياطي":"مراجعة"}</span></span>
+ <span class="sp-list">${sids.length?sids.map(s=>E(bySubject[s].title)).join(" · "):b.d===last?"تعويض اللي فات أو حل نماذج":"يوم مفتوح للتدريب"}</span></summary>
+ ${f.length?`<div class="row">${f.map(t=>jump("foundation/"+t,t==="stats"?"تأسيس الإحصاء":"تأسيس البرمجة")).join("")}</div>`:""}
+ ${b.items.map(x=>lessonLink(x.u)).join("")}
+ ${!b.items.length?`<p>اختاري نموذج لمادة خلصتيها، وبعده جرّبي تاني الأسئلة اللي محتاجة مراجعة.</p>${jump("finals","اختاري مادة")}`:""}
+ ${now?`<div class="row sp-nav"><button data-p="rest" data-min="${db.prefs.rest}">خدي راحة ${db.prefs.rest} د</button>${jump("review","كروت المراجعة")}</div>`:""}
+ </details>`;
+}
+function paperStatus(db,s,k){
+ const r=attempts(db,s,k)[0];
+ if(!r)return db.guide.done[paperKey(s,k)]?"اتحلّ قبل كده":"";
+ return r.right+"/"+r.total+(r.pending?" · صحّحي المقالي":r.skip?" · متساب "+r.skip:"");
+}
+function satButton(s){
+ const d=examOf(state,s.id),now=today();if(!d||d!==now)return "";
+ return `<button data-sat="${s.id}">${isSat(state,s.id)?"ارجعي المادة لخطة النهارده":"خلصت امتحان المعهد"}</button>`;
+}
+function focusBox(db,selected){
+ const sc=today(),up=papers(state,db,sc).filter(s=>examOf(state,s.id)),s=up[0];
+ if(!s||(selected&&s.id!==selected.id))return "";
+ const d=examOf(state,s.id),k=!hasTried(db,s.id,"A")?"A":!hasTried(db,s.id,"B")?"B":"more";
+ return `<section class="card section sp-near"><span class="eyebrow">${sc===d?"امتحان النهارده":"أقرب امتحان مسجّل"} · ${fmt(d)}</span><h2>${E(s.title)}</h2>
+ <div class="row">${btn(k,k==="more"?"نموذج جديد":k==="A"?"ابدئي نموذج أ":"ابدئي نموذج ب",s.id,"",true)}
+ ${weakness(db,s.id)?btn("weak","تدريب على غلطاتي",s.id):""}${jump("s/"+s.id+"/summary","ملخّص المادة") }${satButton(s)}</div></section>`;
+}
+function simulation(sc,db){
+ const list=papers(state,db,sc.now);
+ return `<section class="card section sp-mock" id="sp-2026-12-20" tabindex="-1"><span class="eyebrow">${sc.now>=first?"فترة الفاينل":"الأحد 20 ديسمبر"}</span><h2>حل وتصحيح الغلطات</h2>
+ <p>${sc.now<first?"جرّبي نموذج أ لكل مادة، وصحّحيه قبل ما تبدأي اللي بعده.":"اختاري المادة الجاية وحلّي نموذج جديد."} راجعي سبب كل غلطة، وبعدين جرّبي سؤال شبيه من غير مساعدة.</p>
+ ${list.map(s=>`<div class="sp-line"><div class="spread"><a href="#/finals/${s.id}"><b>${E(s.title)}</b></a><span class="meta">${paperStatus(db,s.id,"A")||"أ · 18 سؤال"}</span></div>${subjectDates(s)?`<small>${subjectDates(s)}</small>`:""}</div>`).join("")}
+ ${!list.length?"<p>كل مواعيد المواد المسجّلة خلصت، ولسه تقدري تفتحي أي مادة من المحاكاة.</p>":""}
+ <div class="row sp-nav">${jump("finals","افتحي المحاكاة",true)}${jump("practice/all/mistakes","دفتر الغلطات")}</div></section>`;
+}
 function plan(){
- const sc=schedule(),db=dbNow(),live=sc.now>=mock,remaining=sc.work.length;
+ const sc=schedule(),db=dbNow(),live=sc.now>=mock;
+ const catchup=sc.bins.find(b=>b.d===last)?.items.length;
+ const goalText=!sc.work.length?"خلصتي الدروس كلها. ابدئي المحاكاة وراجعي الغلطات قبل كل نموذج جديد.":sc.now<=goal&&catchup?"وزّعنا الباقي لحد السبت 19. تقدري تسبقي الخطة وتخلّي السبت للمراجعة. الأحد 20 للحل والتصحيح.":sc.now<=goal?"هدفنا نخلّص الجمعة 18. السبت 19 لتعويض أي تأخير، والأحد 20 للحل والتصحيح.":"النهارده نكمّل اللي فاضل ونبدأ الحل. بكرة للمحاكاة وتصحيح الغلطات.";
  return `<a href="#/" class="crumb">الرئيسية ←</a>
  <div class="hero sp-hero"><div class="eyebrow">بداية الفاينل · الاثنين 21 ديسمبر 2026</div><h1>${live?"الحل والمراجعة":"خطة الأسبوع"}</h1>
- <p>${live?"الحل الأول، وبعده ارجعي للفكرة اللي عطّلتك.":"نخلّص الشرح بحد أقصى السبت 19. الأحد 20 للمحاكاة وتصحيح الغلطات."}</p>
- <div class="home-progress"><span>خلصتي ${sc.completed.length} من ${units.length}</span><span>${remaining?duration(sc.need)+" متبقي":"الشرح خلص ✓"}</span></div>${bar(sc.completed.length,units.length)}</div>
- <div class="row sp-nav">${jump("settings","عدّلي الوقت والمواعيد") }${jump("finals","محاكاة الفاينل")}</div>
- ${weekStrip(sc)}
- ${!live&&sc.excess?`<p class="sp-warn" role="status">الدروس لسه محتاجة ${duration(sc.excess)} زيادة عن الوقت الموزّع. زوّدي الوقت في الأيام المتاحة أو ابدئي بدري في أقرب يوم فاضي. الأحد لسه مخصّص للحل.</p>`:""}
- ${warmup(sc.now)}
- ${!live?`<section class="section"><h2>من النهارده للسبت</h2><p class="meta">${duration(sc.lessons)} للدروس${sc.need>sc.lessons?" و"+duration(sc.need-sc.lessons)+" للتأسيس (حوالي 3 دقايق لكل خطوة)":""}. التوزيع بيتحدّث حسب شغلك وتوقيت القاهرة. الوقت تقديري.</p>
- ${sc.bins.map(b=>dayCard(b,sc,db)).join("")}</section>`:""}
+ <p>${live?"ابدئي بأقرب مادة، وبعد الحل ارجعي للفكرة اللي عطّلتك.":goalText}</p>
+ <div class="home-progress"><span>خلصتي ${sc.completed.length} من ${units.length} درس</span><span>${sc.work.length?"متبقّي "+qty(sc.work.length):"الشرح خلص ✓"}</span></div>${bar(sc.completed.length,units.length)}</div>
+ ${resume(db)}${live?focusBox(db):nextLesson(sc)}${daily(sc,db)}
+ <div class="row sp-nav">${jump("settings","مواعيد المواد") }${jump("finals","محاكاة الفاينل")}</div>
+ ${warmup(sc.now)}${weekStrip(sc)}
+ ${!live?`<section class="section"><h2>الدروس المتبقية</h2><p class="meta">التقسيم اقتراح. تقدري تفتحي أي يوم وتكمّلي على طول. لما تضغطي «خلصت» في آخر الدرس، بنشيله من باقي الخطة.</p>${sc.bins.map(b=>dayCard(b,sc,db)).join("")}</section>`:""}
  ${simulation(sc,db)}
- ${sc.unassigned.length?`<details class="card section"><summary>دروس لسه ما خلصتش · ${remaining}</summary><p>افتحي اللي محتاجاه لما يقابلك سؤال صعب.</p>${sc.unassigned.map(x=>lessonLink(x.u)).join("")}</details>`:""}
- <p class="meta section">ترتيب المواد هنا للمذاكرة. ضيفي مواعيد كل مادة من الإعدادات لما ينزل الجدول. الخطة بتغطي دروس الموقع، وهنراجع النطاق مع أسئلة المعهد.</p>`;
+ ${sc.unassigned.length?`<details class="card section"><summary>ارجعي لدروس لسه ما خلصتش · ${sc.work.length}</summary>${sc.unassigned.map(x=>lessonLink(x.u)).join("")}</details>`:""}
+ <p class="meta section">ده ترتيب مذاكرة لدروس الموقع. مواعيد المواد بتظهر بعد تسجيلها من الجدول. التواريخ بتوقيت القاهرة.</p>`;
 }
 function card(s,db){
  const sid=s.id,weak=weakness(db,sid),qs=window.BondqPapers,cl=qs.classItems.filter(q=>q.sid===sid);
@@ -242,12 +280,13 @@ function card(s,db){
  const act=db.active;
  return `<article class="card sp-sub" style="--subject:${s.color}"><div class="spread"><span class="eyebrow">${count(s)} من ${s.units.length} درس</span>${weak?`<a href="#/practice/${sid}/mistakes" class="chip">${weak} محتاجين مراجعة</a>`:""}</div>
  <h2><a href="#/finals/${sid}">${E(s.title)}</a></h2>${subjectDates(s)?`<p class="sp-good">${subjectDates(s)}</p>`:""}
- <div class="sp-papers">${["A","B"].map(k=>`<div>${btn(k,"نموذج "+(k==="A"?"أ":"ب"),sid,"",k==="A")}<small>${E(paperStatus(db,sid,k)||"18 سؤال · 34 د")}</small></div>`).join("")}</div>
+ <div class="sp-papers">${["A","B"].map(k=>`<div>${btn(k,"نموذج "+(k==="A"?"أ":"ب"),sid,"",k==="A")}<small>${E(paperStatus(db,sid,k)||"18 سؤال")}</small></div>`).join("")}</div>
  ${act?.finished&&act.sid===sid?`<a href="#/practice/${sid}/run">راجعي آخر محاولة وتصحيح المقالي ←</a>`:""}
  ${sid==="iti"?`<div class="sp-sheet"><b>تدريب على نمط الشيت</b><p>3 أسئلة قصيرة و3 كتابة، منهم جدول ومقارنة بمثالين.</p>${line("sheet","حلّي الـ6 أسئلة")} <a href="#/s/iti/u/iti-1">راجعي الفكرة</a></div>`:""}
  ${cl.length?`<div class="row sp-nav">${cl.some(q=>q.source==="class")?line("class","أسئلة مراجعة المعهد"):""}${cl.some(q=>q.source==="parallel")?line("parallel","تدريب مشابه"):""}</div>`:""}
- <div class="row sp-nav">${line("warm","10 أسئلة سريعة") }${weak?line("weak","شبيه لغلطاتي"):""}</div>
- <div class="sp-links"><a href="#/s/${sid}">الدروس</a><a href="#/s/${sid}/summary">ملخّص المادة</a><a href="#/practice/${sid}">نماذج إضافية</a></div></article>`;
+ <div class="row sp-nav">${btn("more","نموذج تاني من الـ200",sid)}${line("warm","10 أسئلة سريعة") }${weak?line("weak","شبيه لغلطاتي"):""}</div>
+ ${isSat(state,sid)?satButton(s):""}
+ <div class="sp-links"><a href="#/practice/${sid}/history">نتايجي</a><a href="#/s/${sid}">الدروس</a><a href="#/s/${sid}/summary">ملخّص المادة</a><a href="#/practice/${sid}">نماذج إضافية</a></div></article>`;
 }
 function resume(db){
  const r=db.active;
@@ -259,29 +298,33 @@ function finals(sid){
  const reviewed=window.BondqPapers.classItems.some(q=>q.source==="class"&&(!s||s.id===q.sid));
  return `<a class="crumb" href="${s?"#/finals":"#/plan"}">${s?"كل المواد":"خطة الأسبوع"} ←</a>
  <section class="hero sp-hero"><div class="eyebrow">تدريب الفاينل · ديسمبر 2026</div><h1>${s?E(s.title):"محاكاة الفاينل"}</h1>
- <p>في كل نموذج 12 اختيار من متعدد، و4 صح وغلط، وسؤالين كتابة. صحّحي الكتابة بالنقط بعد التسليم.</p>
+ <p>في أ وب، كل نموذج فيه 12 اختيار من متعدد، و4 صح وغلط، وسؤالين كتابة. صحّحي الكتابة بالنقط بعد التسليم.</p>
  <div class="row sp-nav">${jump("practice/all/history","نتايجي") }${jump("practice/all/mistakes","دفتر الغلطات")}</div></section>
- ${resume(db)}
- <p class="meta section">نموذج أ بأسئلة جديدة، وب من بنك التدريب. العدد والوقت للتدريب. ${reviewed?"أسئلة المعهد عليها اسم المراجعة.":"أسئلة مراجعة المعهد لسه ما وصلتش."} المؤقت بيفضل شغّال لو خرجتي.</p>
+ ${resume(db)}${focusBox(db,s)}
+ <p class="meta section">نموذج أ بأسئلة إضافية، وب من بنك التدريب. النماذج المرقّمة بتتكوّن من نفس البنك، فممكن بعض الأسئلة تتكرر. ${reviewed?"أسئلة المعهد عليها اسم المراجعة.":"أسئلة مراجعة المعهد لسه ما وصلتش."} خدي وقتك، التسليم بإيدك.</p>
  <div class="sp-cards ${s?"sp-single":""}">${list.map(x=>card(x,db)).join("")}</div>
  <div class="row section">${jump("settings","مواعيد المراجعات والامتحانات") }${jump("practice/all","بنك الأسئلة")}</div>`;
 }
+function lessonFor(q){
+ const map={eis:[3,4,5],pf:[2,3,5],iti:[5,4,2],risk:[1,9,11],stats:[3,4,6],eb:[1,4,6]};
+ return q?.kind==="case"?q.sid+"-"+map[q.sid]?.[Number(q.id.split("-").at(-1))]:q?.unit;
+}
 function takeaway(r,byQ,statuses){
  const counts=new Map();
- r.ids.forEach((id,i)=>{if(!["wrong","help","skip"].includes(statuses[i]))return;const u=byQ.get(id)?.unit;if(byId[u])counts.set(u,(counts.get(u)||0)+1);});
+ r.ids.forEach((id,i)=>{if(!["wrong","help","skip"].includes(statuses[i]))return;const q=byQ.get(id),u=lessonFor(q);if(byId[u])counts.set(u,(counts.get(u)||0)+1);});
  const weak=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3);
  return `<div class="card section"><h2>${statuses.includes("pending")?"صحّحي المقالي الأول":weak.length?"ارجعي للأفكار دي":"بعد المحاولة"}</h2>
  ${weak.map(([id,n])=>`<div class="sp-line spread"><a href="${path(byId[id].sid,"u/"+id)}">${E(byId[id].title)}</a><small>${n} للمراجعة</small></div>`).join("")}
- <div class="row sp-nav">${statuses.some(x=>x==="wrong"||x==="help")?btn("weak","أسئلة شبيهة لغلطاتي",bySubject[r.sid]?r.sid:"all"):""}${jump("finals","محاكاة الفاينل")}</div></div>`;
+ <div class="row sp-nav">${statuses.some(x=>x==="wrong"||x==="help"||x==="skip")?btn("weak","أسئلة شبيهة لغلطاتي",bySubject[r.sid]?r.sid:"all"):""}${jump("finals","محاكاة الفاينل")}</div></div>`;
 }
 function addLesson(seg){
  if(seg[3]!=="iti-1"||seg[0]!=="s"||seg[2]!=="u")return;
  document.querySelector("#main .lesson-head")?.insertAdjacentHTML("afterend",`<details class="card section sp-extra"><summary>تدريب الشيت · من جهاز واحد لمكتبة أونلاين</summary>
- <p>قارئ الباركود بيلقط الكود، والبرنامج بيحسب الفاتورة. قاعدة البيانات بتحفظ المخزون، والشبكة بتنقل تحديثه بين الفروع.</p>
+ <p>في المكتبة 12 نسخة. بعنا 3، فاضل 9. لو بنطلب تاني لما الرصيد يوصل لـ10 أو أقل، نطلب دلوقتي.</p><div class="sp-stock" aria-label="9 نسخ باقية و3 مباعة">${Array.from({length:12},(_,i)=>`<i class="${i>=9?"sold":""}"></i>`).join("")}</div><small>9 باقية · 3 اتباعت · حد الطلب 10</small><p>قارئ الباركود بيلقط الكود، والبرنامج بيحسب الفاتورة. قاعدة البيانات بتحفظ المخزون، والشبكة بتنقل تحديثه بين الفروع.</p>
  <p class="meta">فترات تقريبية لانتشار الاستخدام في الشركات. ركزي في كل صف على الأداة وإيه اللي بقى ممكن بسببها.</p>
- ${[["الخمسينيات للسبعينيات","حاسوب مركزي","رواتب العاملين في مركز واحد"],["الثمانينيات وأول التسعينيات","حواسيب وشبكة محلية","مشاركة التقارير بين الأقسام"],["التسعينيات ومطلع الألفية","موقع ويب","العميل يطلب من بيته"],["من مطلع الألفية","موبايل وسحابة","متابعة الفروع لحظيًا"]].map(([when,t,e])=>`<div class="sp-line"><small class="meta">${when}</small><div class="sp-flow"><b>${t}</b><span>←</span><span>${e}</span></div></div>`).join("")}
+ ${[["الخمسينيات للسبعينيات","حاسوب مركزي","توحيد حساب رواتب العاملين"],["الثمانينيات وأول التسعينيات","حواسيب وشبكة محلية","تبادل التقارير أسرع بين الأقسام"],["التسعينيات ومطلع الألفية","موقع ويب","العميل يطلب من بيته"],["من مطلع الألفية","موبايل وسحابة","طلب نُسخ قبل نفاد المخزون"]].map(([when,t,e])=>`<div class="sp-line"><small class="meta">${when}</small><div class="sp-flow"><b>${t}</b><span>←</span><span>${e}</span></div></div>`).join("")}
  <p>لو زوّدنا سرعة قارئ الباركود، البيع لسه بنفس الطريقة. ده تحسين مستمر. لو الاشتراك الرقمي حلّ محل شراء كل كتاب لفئة من القرّاء، طريقة البيع نفسها اتغيّرت جذريًا.</p>
  ${btn("sheet","جرّبي أسئلة الشيت","iti","",true)}</details>`);
 }
-window.BondqSprint={build,clean,readForm,form,plan,home,finals,next,choose,takeaway,addLesson,schedule};
+window.BondqSprint={lessonFor,examOf,papers,build,clean,readForm,form,plan,home,finals,next,choose,takeaway,addLesson,schedule};
 })();
