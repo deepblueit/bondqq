@@ -1,1 +1,37 @@
-const CACHE="hn-final-2026-v8";const ROOT=new URL("./",self.location.href).href;const CORE=["./","./index.html","./practice.js?v=7","./practice-bank.js?v=7","./foundation.js?v=8","./manifest.webmanifest","./icon.svg"];self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(async c=>{for(const u of CORE){try{await c.add(u)}catch(err){console.warn("cache",u,err)}}}).then(()=>self.skipWaiting()))});self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("hn-final-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||!e.request.url.startsWith(ROOT))return;e.respondWith(fetch(e.request).then(res=>{if(res.ok){const copy=res.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)).catch(()=>{}))}return res}).catch(async()=>{const c=await caches.open(CACHE);return await c.match(e.request,{ignoreSearch:true})||(e.request.mode==="navigate"?await c.match("./index.html"):null)||Response.error()}))});
+const CACHE="hn-final-2026-v9";
+const ROOT=new URL("./",self.location.href).href;
+const CORE=["./index.html","./practice.js?v=9","./practice-bank.js?v=7","./foundation.js?v=9","./learn.js?v=9","./learn.css?v=9","./progress.js?v=9","./manifest.webmanifest","./icon.svg"];
+self.addEventListener("install",event=>{
+ event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  // Install a complete set, including on an upgrade from the old application.
+  await cache.addAll(CORE.map(path=>new Request(new URL(path,ROOT),{cache:"reload"})));
+  const html=await cache.match(new URL("./index.html",ROOT));
+  if(!(await html.text()).includes("learn.js?v=9"))throw Error("Awaiting full release");
+  await self.skipWaiting();
+ })());
+});
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+ const keys=await caches.keys();
+ await Promise.all(keys.filter(k=>/^hn-final-2026-v[1-8]$/.test(k)).map(k=>caches.delete(k)));
+ await self.clients.claim();
+})()));
+self.addEventListener("fetch",event=>{
+ const req=event.request;
+ if(req.method!=="GET"||!req.url.startsWith(ROOT))return;
+ event.respondWith((async()=>{
+  const cache=await caches.open(CACHE);
+  const url=new URL(req.url);
+  const isEntry=[ROOT,ROOT+"index.html"].includes(url.origin+url.pathname);
+  const cached=await cache.match(isEntry?ROOT+"index.html":req);
+  if(cached&&!isEntry)return cached;
+  try{
+   const response=await fetch(req);
+   if(!response.ok&&cached)return cached;
+   if(response.ok&&!isEntry&&response.type==="basic")await cache.put(req,response.clone()).catch(()=>{});
+   return response;
+  }catch{
+   return cached||await cache.match(req,{ignoreSearch:true})||Response.error();
+  }
+ })());
+});
