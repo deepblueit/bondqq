@@ -16,6 +16,9 @@ function init(ctx){
  const choice=(q,text)=>BondqSteps.isJS(q)?"<span>"+BondqSteps.inline(text)+"</span>":esc(text);
  const reason=q=>BondqSteps.why(q)||(q.family==="cart"?learn.tutor(q):q.a);
  const all=bankFor({subjects},extra),byQ=new Map(all.map(q=>[q.id,q]));
+ const play=window.BondqPlay;
+ play.init(units,all);
+ const instant=r=>r.mode!=="exam"||r.deferred!==true;
  const key="hn_final_practice_v3", now=()=>Date.now();
  let raw=null;const defaults=()=>({history:{},runs:[],active:null,prefs:{focus:50,rest:10},clock:null,tour:false,guide:{enabled:false,done:{}},help:{}});let db=defaults(),warning="";
  function reload(){try{raw=localStorage.getItem(key);const v=JSON.parse(raw||"null");db=defaults();if(v&&typeof v==="object"){if(v.history&&typeof v.history==="object"&&!Array.isArray(v.history))db.history=Object.fromEntries(Object.entries(v.history).filter(([id,h])=>byQ.has(id)&&h&&typeof h==="object"));if(Array.isArray(v.runs))db.runs=v.runs.slice(0,1800);if(v.prefs&&[45,50,60,90].includes(v.prefs.focus)&&[5,10,15].includes(v.prefs.rest))db.prefs=v.prefs;if(v.active&&Array.isArray(v.active.ids)&&v.active.ids.length&&v.active.ids.every(id=>byQ.has(id))&&Number.isInteger(v.active.i)&&v.active.i>=0&&v.active.i<v.active.ids.length&&["study","exam"].includes(v.active.mode)&&v.active.answers&&v.active.assisted)db.active=v.active;if(v.clock&&["focus","rest"].includes(v.clock.phase)&&Number.isFinite(v.clock.end))db.clock=v.clock;db.tour=v.tour===true;if(v.guide&&typeof v.guide==="object")db.guide={enabled:v.guide.enabled===true,done:Object.fromEntries(Object.entries(v.guide.done||{}).filter(([k,val])=>typeof k==="string"&&val===true))};if(v.help&&typeof v.help==="object")db.help=Object.fromEntries(Object.entries(v.help).filter(([id,n])=>byQ.has(id)&&Number.isInteger(n)&&n>=1&&n<=3));}}catch{warning="التخزين مش متاح على الجهاز ده."}
@@ -64,7 +67,7 @@ function init(ctx){
  return `<a class="crumb" href="${s?lessonPath(sid):"#/"}">رجوع ←</a><div class="p-hero"><span class="eyebrow">تدريب وامتحانات</span><h1>${s?esc(s.title):"يلا نحل"}</h1><p>اختاري حل سريع أو امتحان كامل. لو وقفتي عند فكرة، فيه شرح تاني وتدريب عليها.</p>${statRow(sid)}</div>${warn()}
  ${active?`<div class="card p-resume"><b>في محاولة لسه مخلصتش.</b> <a class="button primary" href="${route(db.active.sid,"run")}">كملي من آخر سؤال</a></div>`:""}
  <div class="row section"><a class="button primary" href="#/finals${s?"/"+s.id:""}">محاكاة الفاينل</a><a class="button" href="#/plan">خطة الأسبوع</a></div><div class="p-grid section"><section class="card"><h2>حل على مهلك</h2><p class="muted">التصحيح بعد كل سؤال، وشرح الغلط، ومن غير مؤقت.</p><form id="p-config"><div class="field"><label for="p-sub">المادة</label><select id="p-sub"><option value="all">كل المواد</option>${choices}</select></div><div class="field"><label for="p-unit">الجزء</label><select id="p-unit"><option value="">كل الدروس</option>${s?s.units.map(u=>`<option value="${u.id}">${esc(u.title)}</option>`).join(""):""}</select></div><div class="field"><label for="p-source">المصدر</label><select id="p-source"><option value="final">الفاينل</option><option value="all">الفاينل + الميدترم</option><option value="midterm">الميدترم الأصلي</option></select></div><div class="field"><label for="p-type">الأسئلة</label><select id="p-type"><option value="all">متنوع</option><option value="objective">اختيار وصح وغلط</option><option value="written">مقالي ومسائل كتابة</option></select></div><div class="field"><label for="p-count">العدد</label><select id="p-count"><option>10</option><option selected>20</option><option>30</option><option>50</option></select></div>${button("ابدئي حل","start","","primary")}</form></section>
- <section class="card" id="p-exam-card"><h2>نماذج الفاينل</h2><p class="muted">200 نموذج مرقم لكل مادة، 1200 نموذج إجمالا. الأسئلة بتتوزع على الدروس، وبعضها مشترك بين النماذج.</p><label for="p-exam-sub">المادة</label><select id="p-exam-sub">${sid==="all"?choices:choices}</select><label for="p-number">رقم النموذج</label><input id="p-number" type="number" min="1" max="200" value="1" inputmode="numeric"><div class="row p-actions">${button("ابدئي الامتحان","numbered","","primary")}${button("نموذج عشوائي","random-exam")}</div><p class="meta">اختاري نموذج مختلف قبل كل امتحان، وبعد التصحيح ارجعي للغلطات.</p><p class="meta">نماذج محاكاة، مش ورق امتحانات رسمية. المقالي بتصححيه على نموذج الإجابة. المساعدة أثناء الامتحان مش بتتحسب إجابة مستقلة.</p></section></div>
+ <section class="card" id="p-exam-card"><h2>نماذج الفاينل</h2><p class="muted">200 نموذج مرقم لكل مادة، 1200 نموذج إجمالا. الأسئلة بتتوزع على الدروس، وبعضها مشترك بين النماذج.</p><label for="p-exam-sub">المادة</label><select id="p-exam-sub">${sid==="all"?choices:choices}</select><label for="p-number">رقم النموذج</label><input id="p-number" type="number" min="1" max="200" value="1" inputmode="numeric"><div class="row p-actions">${button("ابدئي الامتحان","numbered","","primary")}${button("نموذج عشوائي","random-exam")}</div><p class="meta">التصحيح فوري. أول اختيار بيتسجل وبيظهرلك السبب. لو عايزة تأجلي التصحيح للتسليم اختاري ده في أول النموذج.</p><p class="meta">نماذج محاكاة، مش ورق امتحانات رسمية. المقالي بتصححيه على نموذج الإجابة. المساعدة أثناء الامتحان مش بتتحسب إجابة مستقلة.</p></section></div>
  <div class="p-grid section"><a class="card p-link" href="${route(sid,"mistakes")}"><h3>دفتر الغلطات</h3><p>الغلطات والأسئلة المتروكة واللي احتجتي فيها مساعدة.</p></a><a class="card p-link" href="${route(sid,"history")}"><h3>نتايجك</h3><p>شوفي تحسنك من امتحان للتاني.</p></a></div>
  <section class="section"><h2>حسب المادة</h2><div class="p-grid">${subjects.map(s=>`<a class="card p-link" href="${route(s.id)}"><b>${esc(s.title)}</b><p class="meta">${subset(s.id,"final").length} تدريب فاينل · 200 نموذج</p></a>`).join("")}</div></section><p class="meta">${fin.length} سؤال فاينل و${old} سؤال من الأرشيف في النطاق ده. المسائل العددية فيها نسخ بأرقام مختلفة.</p>`;
  }
@@ -103,21 +106,43 @@ function init(ctx){
   if(r.guideTask&&!sum.pending&&(!sum.skip||r.guideTask.startsWith("before:")))db.guide.done[r.guideTask]=true;
   save();
  }
- function answer(q,r){if(obj(q)){return `<div class="choices p-choices">${optionOrder(q,r).map(i=>{let selected=r.answers[q.id]===i,feedback=r.mode==="study"&&r.answers[q.id]!==undefined;return button(choice(q,q.choices[i]),"answer",`data-i="${i}" aria-pressed="${selected}"`,(selected?"p-selected ":"")+(feedback&&i===q.answer?"correct":feedback&&selected?"wrong":""));}).join("")}</div>`}
- const locked=r.mode==="study"&&(r.graded[q.id]!==undefined||r.reveal===q.id||r.shown?.[q.id]);
- return `<label for="p-written">اكتبي إجابتك أو أكّدي إنك حلّيتي على ورقة قبل كشف الحل.</label><textarea id="p-written" maxlength="5000" ${locked?"readonly":""} placeholder="إجابتك هنا...">${esc(r.answers[q.id]||"")}</textarea>${locked?"":`<div class="sp-onpaper">${button(r.answers[q.id]==="حل على ورقة"?"✓ الحل على ورقة":"حلّيت على ورقة","on-paper")}${r.mode==="study"?button("شوفي نموذج الإجابة","reveal-written"):""}</div>`}`;
+ function revealed(q,r){
+  return instant(r)&&(obj(q)?r.answers[q.id]!==undefined:r.graded[q.id]!==undefined||r.reveal===q.id||r.shown?.[q.id]);
  }
- function explanation(q,past,archived=false){
- const raw=archived?past:db.active?.answers?.[q.id], v=q.id==="dec26-stats-mcq-1"?{...q,family:"samplevar-v5"}:q;
- const why=v.family==="samplevar-v5"&&raw!=null&&Number(raw)!==q.answer&&learn?learn.tutor(v,raw):reason(q);
- return `<div class="p-explain"><b>${obj(q)?"الإجابة: "+choice(q,q.choices[q.answer]):"نموذج الإجابة"}</b>${q.id==="iti-sh1-5"?BondqPapers.sheetAnswer():`<p class="js-copy">${prose(q,why)}</p>`}${q.keys?.length?`<ul>${q.keys.map(k=>`<li>${esc(k)}</li>`).join("")}</ul>`:""}${archived?"":helpBtn(q.id)}</div>`}
+ function modeControl(r){
+  const locked=r.ids.some(id=>revealed(byQ.get(id),r)||r.assisted[id]);
+  const live=instant(r);
+  return '<div class="bp-mode"><div><b>'+(live?"تصحيح فوري":"التصحيح عند التسليم")+'</b><small>'+(live?"أول اختيار بيتحسب. بعده تقدري تجربي تاني من غير درجات.":"ممكن تغيري اختيارك لحد ما تسلمي أو تفتحي التصحيح.")+'</small></div>'+
+   (r.mode==="exam"&&(!locked||!live)?button(live?"أجلي التصحيح":"صححي دلوقتي","timing"):"")+'</div>';
+ }
+ function answer(q,r){
+  const locked=revealed(q,r);
+  if(obj(q)){
+   return '<div class="choices p-choices">'+optionOrder(q,r).map(i=>{
+    const selected=r.answers[q.id]===i,correct=i===q.answer;
+    const badge=locked&&(correct||selected)?'<b class="bp-sign" aria-label="'+(correct?"صح":"غلط")+'">'+(correct?"✓":"✗")+'</b>':"";
+    return button(badge+choice(q,q.choices[i]),"answer",'data-i="'+i+'" aria-pressed="'+selected+'" '+(locked?"disabled":""),(selected?"p-selected ":"")+(locked&&correct?"correct":locked&&selected?"wrong":""));
+   }).join("")+'</div>'+(!instant(r)&&r.answers[q.id]!==undefined?'<small class="bp-wait" role="status">اختيارك اتحفظ. التصحيح متأجل لحد التسليم. لو حابة تعرفي دلوقتي، دوسي «صححي دلوقتي» فوق.</small>':"");
+  }
+  return `<label for="p-written">اكتبي اللي وصلتي له أو اختاري «حليت على ورقة». ${instant(r)?"بعد فتح النموذج هتراجعي إجابتك بنفسك.":""}</label><textarea id="p-written" maxlength="5000" ${locked?"readonly":""} placeholder="إجابتك هنا...">${esc(r.answers[q.id]||"")}</textarea>${locked?"":`<div class="sp-onpaper">${button(r.answers[q.id]==="حل على ورقة"?"✓ الحل على ورقة":"حليت على ورقة","on-paper")}${instant(r)?button("شوفي نموذج الإجابة","reveal-written"):""}</div>`}`;
+ }
+ function explanation(q,past,archived=false,embedded=false){
+  const raw=archived?past:db.active?.answers?.[q.id], brief=play.intro(q,raw),why=reason(q);
+  const main=obj(q)?play.mark(q,raw):'<b>نموذج الإجابة</b>';
+  const model=q.id==="iti-sh1-5"?BondqPapers.sheetAnswer():`<p class="js-copy">${prose(q,why)}</p>`;
+  let content=brief?'<p class="bp-brief">'+rich(brief)+'</p>':"";
+  if(!obj(q)||!brief)content+=model;
+  else if(why&&why!==brief)content+='<details class="bp-original"><summary>'+(q.family?"القانون والحسبة":"الشرح بالتفصيل")+'</summary>'+model+'</details>';
+  const label=embedded&&obj(q)&&db.active?.assisted[q.id]?"السؤال ده اتحسب بمساعدة.":embedded&&!obj(q)&&db.active?.graded[q.id]!==undefined?(db.active.graded[q.id]?"سجلتي إن إجابتك مكتملة.":"سجلتي إنك محتاجة تراجعي السؤال."):"";
+  return `<div class="p-explain" tabindex="-1">${main}${content}${label?'<small>'+label+'</small>':""}${play.lab(q,true)}${archived||embedded?"":helpBtn(q.id)}</div>`;
+ }
  function questionHTML(q){
   return BondqSteps.isJS(q)?BondqSteps.question(q):"<h2>"+rich(q.q)+"</h2>";
  }
- function runPage(){let r=db.active;if(!r)return page();if(r.finished)return resultPage(r);let q=byQ.get(r.ids[r.i]),done=Object.values(r.answers).filter(x=>x!==undefined&&String(x).trim()!=="").length,show=r.mode==="study"&&(obj(q)?r.answers[q.id]!==undefined:r.graded[q.id]!==undefined||r.reveal===q.id||r.shown?.[q.id]);
- return `<a class="crumb" href="${route(r.sid)}">التدريب ←</a><div class="card p-run-head"><div class="spread"><div><span class="eyebrow">${esc(r.label)}</span><h2>${r.i+1} / ${r.ids.length}</h2></div><span class="chip">من غير مؤقّت</span></div><progress value="${done}" max="${r.ids.length}"></progress><small class="meta">اتجاوب ${done} من ${r.ids.length}</small></div>
- <article class="card p-question section"><div class="spread"><span class="chip">${esc(subjectName(q.sid))}</span><small>${esc(source(q))} · ${esc(titleOf(q))}</small></div>${questionHTML(q)}${answer(q,r)}<div class="row p-actions">${helpBtn(q.id)}${r.assisted[q.id]?"<span class='meta'>اتفتح شرح مساعد</span>":""}</div>${show?explanation(q).replace(helpBtn(q.id),""):""}${show&&!obj(q)&&!r.assisted[q.id]&&r.graded[q.id]===undefined?`<div class="row">${button("إجابتي مكتملة","grade",`data-v="1"`)}${button("لسه محتاجة أراجع","grade",`data-v="0"`)}</div>`:""}<div class="p-help-slot"></div></article>
- <div class="p-navigation"><div class="row">${button("السابق","prev",r.i===0?"disabled":"")}${r.i<r.ids.length-1?button("التالي","next","","primary"):button("إنهاء وتصحيح","finish","","primary")}</div><div class="p-dots">${r.ids.map((id,i)=>button(String(i+1),"jump",`data-i="${i}" aria-label="سؤال ${i+1}"`,(i===r.i?"p-current ":"")+(r.answers[id]!==undefined&&r.answers[id]!==""?"p-done":""))).join("")}</div>${button("تسليم المحاولة","finish")}</div>${warn()}`;
+ function runPage(){let r=db.active;if(!r)return page();if(r.finished)return resultPage(r);let q=byQ.get(r.ids[r.i]),done=Object.values(r.answers).filter(x=>x!==undefined&&String(x).trim()!=="").length,show=revealed(q,r);
+ return `<a class="crumb" href="${route(r.sid)}">التدريب ←</a><div class="card p-run-head"><div class="spread"><div><span class="eyebrow">${esc(r.label)}</span><h2>${r.i+1} / ${r.ids.length}</h2></div><span class="chip">من غير مؤقّت</span></div><progress value="${done}" max="${r.ids.length}"></progress><small class="meta">اتجاوب ${done} من ${r.ids.length}</small>${modeControl(r)}</div>
+ <article class="card p-question section"><div class="spread"><span class="chip">${esc(subjectName(q.sid))}</span><small>${esc(source(q))} · ${esc(titleOf(q))}</small></div>${questionHTML(q)}${answer(q,r)}${show?explanation(q,undefined,false,true):""}<div class="row p-actions">${helpBtn(q.id)}${r.assisted[q.id]?"<span class='meta'>اتفتح شرح مساعد</span>":""}</div>${show&&!obj(q)&&!r.assisted[q.id]&&r.graded[q.id]===undefined?`<div class="row">${button("إجابتي مكتملة","grade",`data-v="1"`)}${button("لسه محتاجة أراجع","grade",`data-v="0"`)}</div>`:""}<div class="p-help-slot"></div></article>
+ <div class="p-navigation"><div class="row">${button("السابق","prev",r.i===0?"disabled":"")}${r.i<r.ids.length-1?button("التالي","next","","primary"):button("إنهاء وتصحيح","finish","","primary")}</div><div class="p-dots">${r.ids.map((id,i)=>button(String(i+1),"jump",`data-i="${i}" aria-label="سؤال ${i+1}"`,(i===r.i?"p-current ":"")+(revealed(byQ.get(id),r)&&obj(byQ.get(id))?(r.answers[id]===byQ.get(id).answer?"p-done":"bp-missed"):r.answers[id]!==undefined&&r.answers[id]!==""?"bp-ticked":""))).join("")}</div>${button("تسليم المحاولة","finish")}</div>${warn()}`;
  }
  function resultPage(r){const rec=db.runs.find(x=>x.id===r.id);let statuses=r.ids.map(id=>resultStatus(byQ.get(id),r));let right=statuses.filter(x=>x==="right").length,help=statuses.filter(x=>x==="help").length,pending=statuses.filter(x=>x==="pending").length,skip=statuses.filter(x=>x==="skip").length;return `<a class="crumb" href="${route(r.sid)}">التدريب ←</a><div class="p-hero"><h1>خلصتي ${r.mode==="exam"?"الامتحان":"الحل"}</h1><p>الدرجة هي عدد الإجابات الصح من إجمالي الأسئلة. المساعدة والمتروك مش بيزوّدوا الدرجة. افتحي أي سؤال لمراجعة السبب، وقارني المقالي بنقط التصحيح.</p><div class="p-stats"><div><strong>${right}/${r.ids.length}</strong><small>صح من غير مساعدة</small></div><div><strong>${help}</strong><small>بمساعدة</small></div><div><strong>${pending}</strong><small>مقالي محتاج تصحيح</small></div><div><strong>${skip}</strong><small>متساب</small></div></div></div><div class="row section">${button("راجعي الغلط والمتروك","retry","","primary")}<a class="button" href="${route(r.sid,"history")}">النتايج السابقة</a><a class="button" href="${route(r.sid)}">نموذج تاني</a></div>${BondqSprint.takeaway(r,byQ,statuses)}${r.ids.map((id,i)=>{let q=byQ.get(id),st=resultStatus(q,r),label={right:"صح",wrong:"محتاج مراجعة",help:"بمساعدة",skip:"متساب",pending:"صححي إجابتك"}[st];return `<details class="p-result" ${st==="pending"||st==="wrong"||st==="help"?"open":""}><summary>${i+1}. ${BondqSteps.isJS(q)?BondqSteps.inline(q.q):esc(q.q)} <span class="chip">${label}</span></summary><p><b>إجابتك:</b> ${choice(q,obj(q)?q.choices[r.answers[id]]??"متساب":r.answers[id]||"متساب")}</p>${explanation(q)}${!obj(q)&&st==="pending"?`<div class="row">${button("صح","result-grade",`data-q="${id}" data-v="1"`)}${button("غلط / ناقصة","result-grade",`data-q="${id}" data-v="0"`)}</div>`:""}<div class="p-help-slot"></div></details>`}).join("")}${warn()}`;}
  function mistakesPage(sid){let qs=subset(sid,"all").filter(q=>hist(q.id).needs).sort((a,b)=>(hist(b.id).at||0)-(hist(a.id).at||0));return `<a class="crumb" href="${route(sid)}">التدريب ←</a><h1>دفتر الغلطات</h1><p>هنا الغلطات والأسئلة المتروكة واللي احتجتي فيها مساعدة. السؤال يخرج لما تحلّيه صح لوحدك.</p>${qs.length?button("حلي لحد 30 سؤال تاني","mistakes-start",`data-sid="${sid}"`,"primary"):"<div class='card'>لسه مفيش غلطات مسجلة. أول ما تحلي هتلاقيها هنا.</div>"}${qs.map(q=>`<details><summary>${rich(q.q)}</summary>${explanation(q)}<div class="p-help-slot"></div>${byUnit[q.unit]?`<a href="${lessonPath(q.sid,"u/"+q.unit)}">الدرس</a>`:""}</details>`).join("")}`;}
@@ -149,6 +174,7 @@ function init(ctx){
       const [title,explanation]=BondqPapers.sheetIntro[q.id.slice(8)];return {title,explanation,a,example:""};
    }
    if(stage===1&&BondqSteps.isJS(q))return {title:"نقرأها خطوة خطوة",explanation:reason(q),example:"",a};
+   if(stage===1&&play.intro(q,raw))return {title:"بالمصري خطوة خطوة",explanation:play.intro(q,raw)+(obj(q)?" الإجابة «"+q.choices[q.answer]+"».":"\n"+q.a),a,example:""};
    if(stage===1)return {title:"نفكّ السؤال سوا",explanation:q.id.startsWith("lesson-quiz-")&&learn?.tip(q.unit)?learn.tip(q.unit)+" الإجابة «"+q.choices[q.answer]+"».":q.a,example:q.family||q.skill||q.source==="sheet"?"":u?.example||"",a};
    const correct=obj(q)?q.choices[q.answer]:"",chosen=obj(q)&&raw!==undefined?q.choices[Number(raw)]:"";
    let explanation=learn?.tutor(q.id==="dec26-stats-mcq-1"?{...q,family:"samplevar-v5"}:q,raw);
@@ -173,7 +199,7 @@ function init(ctx){
  }
  function helpHTML(q,stage,extra){
    const {title,explanation,example,a}=helpParts(q,Math.min(stage,2));
-   const opts=["mcq","tf"].includes(a.type)?shuffle(a.choices.map((_,i)=>i),rng(a.id+"-"+stage)).map(i=>button(choice(q,a.choices[i]),"alt-answer",'data-v="'+(i===a.answer?"1":"0")+'"')).join(""):"";
+   const opts=["mcq","tf"].includes(a.type)?shuffle(a.choices.map((_,i)=>i),rng(a.id+"-"+stage)).map(i=>button(choice(q,a.choices[i]),"alt-answer",'data-v="'+(i===a.answer?"1":"0")+'" aria-pressed="false"')).join(""):"";
    const toggle=(label,n,cls="")=>button(label,"help",`data-q="${esc(q.id)}" data-step="${n}"`,cls);
    const next=(stage===1?toggle("لسه مش فاهمة",2,"primary"):toggle("الشرح الأول",1))+toggle("اسألي بابا",3);
    const visual=q.id==="iti-sh1-5"&&stage===2?BondqPapers.sheetAnswer():q.id==="dec26-stats-mcq-1"?learn?.forQuestion({...q,family:"samplevar-v5"})||"":(stage===2||q.family==="samplevar-v5")?learn?.forQuestion(q)||"":"";
@@ -181,7 +207,7 @@ function init(ctx){
    const status=db.active?.assisted?.[q.id]&&!db.active.finished?"السؤال ده اتحسب بمساعدة.":hist(q.id).needs?"هتلاقي السؤال في دفتر الغلطات.":"المراجعة مش بتغيّر درجتك المسجّلة.";
    if(stage===3)return `<div class="p-help"><h3>السؤال جاهز</h3><p>الرسالة فيها السؤال ومحاولتك والشرح.</p>${learn.ask(questionMessage(q,extra),"افتحي واتساب")}<div class="row">${toggle("شوفي الشرح",1)}${button("ارجعي للسؤال","close-help")}</div></div>`;
    return `<div class="p-help"><div class="spread"><b>${esc(title)}</b>${button("اقفلي","close-help")}</div>
-   <small class="meta">طريقة ${stage} من 2</small><p class="js-copy">${prose(q,explanation)}</p>${visual}
+   <small class="meta">طريقة ${stage} من 2</small><p class="js-copy">${prose(q,explanation)}</p>${play.lab(q)}${visual}
    ${example?'<details><summary>مثال من الدرس</summary><p>'+rich(example)+'</p></details>':""}
    <h3>${a.id.startsWith("side-")?"موقف تاني من الدرس":"جرّبي دي"}</h3><div class="p-alt-question">${BondqSteps.isJS(q)?BondqSteps.question(a):'<p>'+rich(a.q)+'</p>'+extraCode}</div>
    ${opts?'<div class="choices">'+opts+'</div><p class="p-alt-feedback" aria-live="polite"></p>':""}
@@ -195,8 +221,9 @@ function init(ctx){
    let slot=parent.querySelector(".p-help-slot");if(!slot){slot=document.createElement("div");slot.className="p-help-slot";parent.append(slot);}
    if(!slot.contains(b)){
     const r=db.active;
-    if(r?.mode==="exam"&&!r.finished&&r.ids[r.i]===q.id&&!r.assisted[q.id]&&location.hash.includes("/run")&&!confirm("فتح الشرح قبل التسليم هيحسب السؤال ده بمساعدة. تفتحيه؟"))return;
-    if(n!==3||r&&!r.finished&&r.ids[r.i]===q.id&&location.hash.includes("/run")){
+    const corrected=r&&!r.finished&&r.ids[r.i]===q.id&&revealed(q,r);
+    if(!corrected&&r?.mode==="exam"&&!r.finished&&r.ids[r.i]===q.id&&!r.assisted[q.id]&&location.hash.includes("/run")&&!confirm("فتح الشرح قبل التسليم هيحسب السؤال ده بمساعدة. تفتحيه؟"))return;
+    if(!corrected&&(n!==3||r&&!r.finished&&r.ids[r.i]===q.id&&location.hash.includes("/run"))){
      db.help[q.id]=Math.max(db.help[q.id]||0,n);markHelp(q.id);
     }
    }
@@ -276,12 +303,32 @@ function init(ctx){
  else if(act==="on-paper"&&q&&!obj(q)){if(!r.shown?.[q.id]&&r.graded[q.id]===undefined&&!String(r.answers[q.id]||"").trim()){r.answers[q.id]="حل على ورقة";save();render();}else toast("إجابتك متسجّلة بالفعل.");}
  else if(act==="start"){const sid=document.querySelector("#p-sub").value,src=document.querySelector("#p-source").value,type=document.querySelector("#p-type").value,unit=document.querySelector("#p-unit").value,n=Number(document.querySelector("#p-count").value),pool=subset(sid,src,unit,type);newRun(sid,"study",pick(pool,n,now()),"حل سريع");}
  else if(act==="numbered"||act==="random-exam"){const sid=document.querySelector("#p-exam-sub").value,n=act==="random-exam"?1+Math.floor(Math.random()*200):Number(document.querySelector("#p-number").value);if(!Number.isInteger(n)||n<1||n>200){toast("اختاري رقم من 1 لـ200.");return}newRun(sid,"exam",makeExam(all,n,sid),"نموذج فاينل "+n,n);}
- else if(act==="answer"&&q&&obj(q)){if(r.mode==="study"&&r.answers[q.id]!==undefined){toast("إجابتك اتحفظت. جربي سؤال جديد أو ارجعي له من دفتر الغلطات.");return;}r.answers[q.id]=Number(b.dataset.i);if(r.mode==="study")recordOnce(q,r);save();render();}
- else if(act==="reveal-written"&&q&&!obj(q)&&r.mode==="study"){
-   if(!String(r.answers[q.id]||"").trim()){r.assisted[q.id]=true;recordOnce(q,r);}
-   (r.shown??={})[q.id]=true;r.reveal=q.id;save();render();
+ else if(act==="timing"&&r?.mode==="exam"&&!r.finished){
+   if(!instant(r)){
+    if(Object.keys(r.answers).length&&!confirm("هنصحح الاختيارات اللي سجلتيها دلوقتي وهتثبت للدرجة. نكمل؟"))return;
+    r.deferred=false;
+    for(const id of r.ids){const item=byQ.get(id);if(obj(item)&&revealed(item,r))recordOnce(item,r);}
+   }else{
+    if(r.ids.some(id=>revealed(byQ.get(id),r)||r.assisted[id]))return;
+    r.deferred=true;
+   }
+   save();render();play.showIfNeeded(document.querySelector(".p-question .p-explain"));
  }
- else if(act==="grade"&&q&&!obj(q)&&r.mode==="study"&&!r.assisted[q.id]&&String(r.answers[q.id]||"").trim()&&(r.shown?.[q.id]||r.reveal===q.id)){
+ else if(act==="answer"&&q&&obj(q)){
+   if(revealed(q,r))return;
+   const i=Number(b.dataset.i);if(!Number.isInteger(i)||i<0||i>=q.choices.length)return;
+   r.answers[q.id]=i;if(instant(r))recordOnce(q,r);save();render();
+   const panel=document.querySelector(".p-question .p-explain,.bp-wait");
+   panel?.focus({preventScroll:true});play.showIfNeeded(panel);
+ }
+ else if(act==="reveal-written"&&q&&!obj(q)&&instant(r)&&!revealed(q,r)){
+   if(!String(r.answers[q.id]||"").trim()){
+    if(!r.assisted[q.id]&&!confirm("لسه مفيش إجابة متسجلة. لو شفتي النموذج دلوقتي هيتحسب بمساعدة. نفتح الحل؟"))return;
+    r.assisted[q.id]=true;recordOnce(q,r);
+   }
+   (r.shown??={})[q.id]=true;r.reveal=q.id;save();render();play.showIfNeeded(document.querySelector(".p-question .p-explain"));
+ }
+ else if(act==="grade"&&q&&!obj(q)&&instant(r)&&!r.assisted[q.id]&&String(r.answers[q.id]||"").trim()&&(r.shown?.[q.id]||r.reveal===q.id)){
    if(r.graded[q.id]===undefined){r.graded[q.id]=b.dataset.v==="1";recordOnce(q,r);save();}render();
  }
  else if(act==="result-grade"&&r?.finished&&r.ids.includes(b.dataset.q)){let id=b.dataset.q;if(resultStatus(byQ.get(id),r)!=="pending"){toast("السؤال اتصحح بالفعل.");return}r.graded[id]=b.dataset.v==="1";recordOnce(byQ.get(id),r);saveResult();render();}
@@ -295,8 +342,9 @@ function init(ctx){
   const slot=b.closest(".p-help-slot"),back=slot.parentElement.querySelector('[data-p="help"]');slot.innerHTML="";back?.focus();
  }else if(act==="alt-answer"){
   const x=b.closest(".p-help"),right=b.dataset.v==="1",reason=x.querySelector(".p-show-answer p").innerHTML;
-  x.querySelector(".p-alt-feedback").innerHTML=(right?"<b class='good'>مظبوط. </b>":"<b class='bad'>راجعي الخطوة دي وجربي تاني. </b>")+reason;
-  b.parentElement.querySelectorAll("button").forEach(z=>{z.classList.remove("wrong","correct");z.setAttribute("aria-pressed",String(z===b))});b.classList.add(right?"correct":"wrong");
+  const correct=x.querySelector('[data-p="alt-answer"][data-v="1"]');
+  x.querySelector(".p-alt-feedback").innerHTML=(right?"<b class='good'>✓ إجابتك صح. </b>":"<b class='bad'>✗ إجابتك غلط. الصح «"+correct.innerHTML+"». </b>")+reason;
+  b.parentElement.querySelectorAll("button").forEach(z=>{z.classList.remove("wrong","correct");z.setAttribute("aria-pressed",String(z===b))});b.classList.add(right?"correct":"wrong");correct.classList.add("correct");play.showIfNeeded(x.querySelector(".p-alt-feedback"));
  }
 else if(act==="rest")startClock("rest",Number(b.dataset.min));else if(act==="stop-clock"){db.clock=null;save();refreshClock();}
  else if(act==="guide")showGuide();else if(act==="guide-go"){document.querySelector(".p-tour-overlay")?.remove();goGuide();}else if(act==="tour")tour();else if(act==="tour-close"||act==="tour-go"){document.querySelector(".p-tour-overlay")?.remove();if(act==="tour-go")location.hash=route();}

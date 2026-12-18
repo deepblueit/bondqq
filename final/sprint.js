@@ -95,7 +95,7 @@ function next(st,db){
  const candidates=dated?near.filter(s=>examOf(st,s.id)===examOf(st,near[0].id)):choices;
  if(!candidates.length)return {kind:"finals",title:"خلصت مواعيد الجدول المسجّلة",desc:"كل النماذج والنتايج متاحة للمراجعة.",href:"#/finals"};
  for(const k of ["A","B"])for(const s of candidates)if(!hasTried(db,s.id,k))
-  return {kind:"sprint",task:k,sid:s.id,title:"نموذج "+(k==="A"?"أ":"ب")+" · "+s.title,desc:(examOf(st,s.id)?fmt(examOf(st,s.id))+" · ":"")+"18 سؤال، والتصحيح بعد التسليم."};
+  return {kind:"sprint",task:k,sid:s.id,title:"نموذج "+(k==="A"?"أ":"ب")+" · "+s.title,desc:(examOf(st,s.id)?fmt(examOf(st,s.id))+" · ":"")+"18 سؤال. هتشوفي التصحيح والسبب بعد كل اختيار."};
  const s=candidates[0],latest=db.runs.find(r=>r.sid===s.id);
  if(weakness(db,s.id)&&latest?.mode==="exam")return {kind:"sprint",task:"weak",sid:s.id,title:"راجعي غلطاتك في "+s.title,desc:"هنبدأ بسؤال على نفس الفكرة لو ليه بديل، وبعدها جرّبي نموذج جديد."};
  return {kind:"sprint",task:"more",sid:s.id,title:"نموذج تاني · "+s.title,desc:"هنختار من نماذج المادة ونقلّل تكرار أسئلة آخر محاولة."};
@@ -298,7 +298,7 @@ function finals(sid){
  const reviewed=window.BondqPapers.classItems.some(q=>q.source==="class"&&(!s||s.id===q.sid));
  return `<a class="crumb" href="${s?"#/finals":"#/plan"}">${s?"كل المواد":"خطة الأسبوع"} ←</a>
  <section class="hero sp-hero"><div class="eyebrow">تدريب الفاينل · ديسمبر 2026</div><h1>${s?E(s.title):"محاكاة الفاينل"}</h1>
- <p>في أ وب، كل نموذج فيه 12 اختيار من متعدد، و4 صح وغلط، وسؤالين كتابة. صحّحي الكتابة بالنقط بعد التسليم.</p>
+ <p>في أ وب، كل نموذج فيه 12 اختيار من متعدد، و4 صح وغلط، وسؤالين كتابة. أول اختيار بيتحسب وهتشوفي الصح والسبب في ساعتها. في الكتابة قارني إجابتك بالنموذج وعلمي على النقط اللي كتبتيها. تقدري تأجلي التصحيح قبل أول اختيار.</p>
  <div class="row sp-nav">${jump("practice/all/history","نتايجي") }${jump("practice/all/mistakes","دفتر الغلطات")}</div></section>
  ${resume(db)}${focusBox(db,s)}
  <p class="meta section">نموذج أ بأسئلة إضافية، وب من بنك التدريب. النماذج المرقّمة بتتكوّن من نفس البنك، فممكن بعض الأسئلة تتكرر. ${reviewed?"أسئلة المعهد عليها اسم المراجعة.":"أسئلة مراجعة المعهد لسه ما وصلتش."} خدي وقتك، التسليم بإيدك.</p>

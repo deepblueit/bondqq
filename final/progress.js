@@ -27,6 +27,7 @@ function validate(v,subjects){
   valid(Array.isArray(r.ids)&&r.ids.length&&r.ids.every(id=>quiz.has(id))&&integer(r.i,r.ids.length-1));
   valid([r.assisted,r.graded,r.recorded].every(m=>map(m,(x,id)=>r.ids.includes(id)&&bool(x))));
   valid(map(r.answers,(x,id)=>r.ids.includes(id)&&(quiz.get(id).type==="written"?typeof x==="string"&&x.length<=5000:integer(x,quiz.get(id).choices.length-1))));
+  if(r.deferred!==undefined)valid(bool(r.deferred));
   if(r.shown!==undefined)valid(map(r.shown,(x,id)=>r.ids.includes(id)&&bool(x)));
   valid(typeof r.seed==="string"&&typeof r.id==="string"&&integer(r.start)&&integer(r.end)&&integer(r.number));
  }

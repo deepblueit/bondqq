@@ -288,7 +288,7 @@ const topics=[["types","نص ولا رقم؟","eb-6"],["loop","جمع الأسع
 function course(){
  return '<div class="js-course"><div class="js-topics" role="group" aria-label="اختاري فكرة">'+
  topics.map(([,name],i)=>'<button type="button" data-topic="'+i+'" aria-pressed="'+(i===0)+'">'+name+'</button>').join("")+'</div>'+
- topics.map(([key,,id],i)=>'<div class="js-part" '+(i?"hidden":"")+'><div class="js-stage">'+visual(key)+'</div>'+check(id)+
+ topics.map(([key,,id],i)=>'<div class="js-part" '+(i?"hidden":"")+'><div class="js-stage">'+visual(key)+'</div>'+BondqNumbers.demo(['text','loop','checkout'][i],i===2?[3,100,0]:null)+check(id)+
  (i+1<topics.length?'<button type="button" data-next-topic="'+(i+1)+'" class="button primary">كملي مع '+topics[i+1][1]+' ←</button>':'<a href="#/cart-lab" class="button primary">جربي تحسبي فاتورة بنفسك</a>')+'</div>').join("")+'</div>';
 }
 document.addEventListener("click",event=>{
@@ -317,9 +317,10 @@ document.addEventListener("click",event=>{
  if(b.hasAttribute("data-check")){
   const id=box.dataset.case,[,answer,,why]=cases[id],right=b.dataset.check==="0";
   const format=["eb-6","loop-check","bill-check"].includes(id)?BondqSteps.inline:rich;
-  const start=right?"بالضبط. ":id==="eb-6"?"الـ 25 تطلع لو حسبناها كفلوس. ":"الإجابة «"+format(answer)+"». ";
+  const start=right?"✓ إجابتك صح. ":"✗ إجابتك غلط. الصح «"+format(answer)+"». ";
+  box.querySelectorAll("[data-check]").forEach(z=>{z.classList.toggle("correct",z.dataset.check==="0");z.classList.toggle("wrong",z===b&&!right);});
   box.querySelector(".lx-reason").innerHTML='<p><b class="'+(right?"good":"bad")+'">'+start+'</b>'+format(why)+'</p>';
-  updateAsk(box,questionMessage(id,Number(b.dataset.check)));return;
+  updateAsk(box,questionMessage(id,Number(b.dataset.check)));BondqPlay.showIfNeeded(box.querySelector(".lx-reason"));return;
  }
  const state=[...box.querySelectorAll('[data-pick][aria-pressed="true"]')].map(el=>Number(el.dataset.pick));
  const nums=box.dataset.values?box.dataset.values.split(",").map(Number):[];
@@ -328,14 +329,15 @@ document.addEventListener("click",event=>{
 });
 let subjects=[],units=[];
 function setup(data){subjects=data;units=subjects.flatMap(s=>s.units);}
-function menuLink(id){const u=units.find(x=>x.id===id);return `<a href="#/examples/${id}"><span>${e(u.title)}</span><small>${byUnit[id]?.map(k=>labs[k].title).join(" · ")||"موقف وسؤال"}</small></a>`;}
+function menuLink(id){const u=units.find(x=>x.id===id);return `<a href="#/examples/${id}"><span>${e(u.title)}</span><small>${e(BondqPlay.title(id)||"موقف وسؤال")}</small></a>`;}
 function page(id){
  const u=units.find(x=>x.id===id),s=subjects.find(x=>x.units.includes(u));
- if(!u||!has(cases,id))return `<div class="lx-index"><a class="crumb" href="#/">الرئيسية ←</a><h1>جرّبي بنفسك</h1><p>اختاري درس. غيّري الأرقام أو جرّبي سؤال صغير. التجارب من غير درجات. لو عندك محاولة مفتوحة، تقدري ترجعي تكمّليها من آخر سؤال.</p><div class="lx-quick">${["stats-1","stats-2","stats-5","eb-6"].map(menuLink).join("")}</div>${[...subjects].sort((a,b)=>Number(b.id==="stats")-Number(a.id==="stats")).map(s=>`<details class="card section"><summary>${e(s.title)} · ${s.units.length}</summary><div class="lx-list">${s.units.map(x=>menuLink(x.id)).join("")}</div></details>`).join("")}</div>`;
+ if(!u||!has(cases,id))return `<div class="lx-index"><a class="crumb" href="#/">الرئيسية ←</a><h1>جرّبي بنفسك</h1><p>اختاري موقف وبدلي قرارك، أو اكتبي أرقام من عندك وشوفي اللي هيتغير. التجارب هنا من غير درجات. لو عندك محاولة مفتوحة هتفضل محفوظة.</p><div class="row"><a class="button primary" href="#/finals">جربي امتحان بتصحيح فوري</a><a class="button" href="#/practice/all">كملي تدريبك</a></div><h2>تجربة من كل مادة</h2><div class="lx-quick">${["risk-2","stats-1","eb-6","pf-4","eis-4","iti-4"].map(menuLink).join("")}</div>${[...subjects].sort((a,b)=>Number(b.id==="stats")-Number(a.id==="stats")).map(s=>`<details class="card section"><summary>${e(s.title)} · ${s.units.length}</summary><div class="lx-list">${s.units.map(x=>menuLink(x.id)).join("")}</div></details>`).join("")}</div>`;
  if(id==="eb-6")return `<div class="lx-page"><a class="crumb" href="#/examples">كل التجارب ←</a><h1>جربي الكود من غير ما تكتبيه</h1><div class="card section">${course()}</div><div class="row section"><a class="button" href="#/s/eb/u/eb-6">الدرس كامل</a><a class="button" href="#/foundation/js">تأسيس البرمجة</a></div></div>`;
  const keys=byUnit[id]||[];
  return `<div class="lx-page"><a class="crumb" href="#/examples">كل التجارب والأسئلة ←</a><h1>${e(u.title)}</h1>
- ${keys.length?`<div class="card section">${visual(keys[0])}${keys.slice(1).map(k=>fold(k)).join("")}</div>`:`<div class="card section"><h3>موقف من الواقع</h3><p>${e(u.example)}</p></div>`}
+ <div class="card section bp-main">${BondqPlay.example(id)}${keys.map(k=>fold(k)).join("")}</div>
+ <div class="row section"><a class="button primary" href="#/examples">تجارب كل المواد</a><a class="button" href="#/finals/${s.id}">محاكاة الامتحان</a></div>
  <div class="card section">${check(id)}</div><div class="row section"><a class="button primary" href="#/s/${s.id}/u/${id}">ارجعي للدرس</a><a class="button" href="#/examples">جرّبي درس تاني</a></div></div>`;
 }
 function augment(seg){
