@@ -25,7 +25,9 @@ const cases = {
 "eb-3":["منصّة بتاخد 5 جنيه عن كل حجز مكتمل. ده إيراد من إيه؟","عمولة","اشتراك","المنصّة بتكسب لما الحجز يتم. الاشتراك بيكون مقابل فترة أو عضوية."],
 "eb-4":["زائرة وصلت لآخر خطوة وقفلت الصفحة لما مصاريف الشحن ظهرت. أول تغيير نجربه؟","نعرض تكلفة الشحن بدري","نزود صور المنتج","هي اختارت المنتج بالفعل. نختبر وضوح إجمالي التكلفة ونقارن نسبة إتمام الطلب."],
 "eb-5":["متجر بيدرس الدفع عند الاستلام. مع عدد الطلبات، يقيس إيه عشان يعرف البيع تم فعلًا؟","عدد الشحنات المستلمة والمدفوعة","عدد زوار الصفحة","ممكن العميل يرفض الاستلام. الطلب المسجّل وحده ما يضمنش تحصيل قيمته."],
-"eb-6":["لو السعر مكتوب كنص '20' وضفنا 5 بعلامة الجمع في JavaScript، النتيجة إيه؟","'205'","25","وجود النص خلى الجمع يلزق القيم. حوّلي السعر لرقم باستخدام Number قبل الجمع."],
+"eb-6":["لو كتبنا '20' + 5 في JavaScript، إيه اللي هيظهر؟","'205'","25","هنا '20' بين علامتين، يعني نص. مع علامة + بنكتب 5 جنبه، فيطلع '205'. عشان يطلع 25 نكتب Number('20') + 5."],
+"loop-check":["في القائمة [20, 15, 5] لما نضيف السعر اللي مكانه رقم 1، المجموع يبقى كام؟","35","15","المكان 1 هو القلم وسعره 15. كان معانا 20 من الكشكول، فضفنا 15 عليهم. يبقى المجموع 35."],
+"bill-check":["القطعة بـ 100 جنيه. الخصم 10% من أول 250 جنيه. لو اشترينا قطعتين هندفع كام؟","200 جنيه","180 جنيه","القطعتين حسابهم 200 جنيه. لسه موصلناش لـ 250، فهندفع الحساب كله."],
 "eb-7":["الخصم 10% من 250 جنيه فأكتر. لو الإجمالي 250 بالضبط، هتدفعي كام؟","225 جنيه","250 جنيه","كلمة «فأكتر» بتشمل 250 نفسها. الخصم 25، والباقي 225."],
 "pf-1":["ميزانية الحي تكفي حديقة أو مكتبة، واختار المكتبة. إيه تكلفة الفرصة البديلة؟","منفعة الحديقة اللي اتنازل عنها","منفعة المكتبة","بندور على أفضل بديل سِبناه لما اخترنا استخدام المورد المحدود."],
 "pf-2":["اتنين ماشيين في شارع منوّر. استفادة التاني بتقلل النور المتاح للأول؟","لأ","أيوه","الاتنين بيستفيدوا في نفس الوقت. دي فكرة عدم التزاحم في استهلاك السلعة العامة."],
@@ -154,20 +156,7 @@ lab("correl","بيرسون ولا سبيرمان؟","لو معاكي قيم رق
  ${calc(i?"y = 12 − 2x     r = −1":"y = 2x     r = +1")}
  ${hint(i?"كل خطوة يمين بتنزل ص درجتين. الخط الهابط التام معناه ارتباط سالب تام.":"الميل 2 لأن كل خطوة يمين بتطلّعنا درجتين. الارتباط 1 لأن كل النقط على خط صاعد بالضبط.")}`;
 });
-lab("types","النص والرقم","في المتجر، اللي بنكتبه في خانة السعر بيوصل للكود كنص. شوفي علامة الجمع هتعمل إيه.",[["السعر","نص زي ما اتكتب","بعد تحويله لرقم"]],([i])=>
- calc(i?'Number("20") + 5  →  25':'"20" + 5  →  "205"')+
- `<div class="lx-pairs" dir="ltr"><div>${i?'20':'"20"'}</div><div>5</div><div class="lx-hit">${i?'25':'"205"'}</div></div>`+hint(i?"دلوقتي القيمتين أرقام، فالجمع اشتغل حسابيًا.":"علامات التنصيص بتقول إن 20 نص. الكمبيوتر حط 5 جنبها. جرّبي زر التحويل لرقم."));
-lab("loop","نمشي مع الحلقة خطوة خطوة","عندنا 3 أسعار في مصفوفة. اختاري لفة وشوفي المتغيّر total شايل كام بعدها.",[["الخطوة","البداية","أول لفة","تاني لفة","تالت لفة","التوقف"]],([i])=>{
- const list=[20,15,5],n=Math.min(i,3),s=sum(list.slice(0,n));
- return calc("const prices = [20, 15, 5];\nlet total = 0;\nfor (let i = 0; i < prices.length; i++) {\n  total += prices[i];\n}")+
- `<div class="lx-pairs" dir="ltr">${list.map((x,j)=>`<div class="${j<n?'lx-hit':''}">[${j}] ${x}</div>`).join("")}</div>`+
- calc(i===0?"total = 0":i===4?"3 < 3 → false  |  total = 40":`i = ${n-1}   |   ${s-list[n-1]} + ${list[n-1]} = ${s}`)+
- hint(["لسه ما دخلناش الحلقة. المجموع بيبدأ بصفر.","أول مكان رقمه صفر. أخدنا أول سعر وضفناه على المجموع.","دخلنا تاني لفة ومعانا الـ 20 اللي جمعناها قبل كده.","المكان رقم 2 هو السعر التالت. كده عدّينا على كل الأسعار.","الشرط بقى غلط فخرجنا من الحلقة. مفيش محاولة لقراءة مكان رابع."][i]);
-});
-lab("cart","عند حد الخصم","لو الإجمالي وصل 250 جنيه أو أكتر، الخصم 10%. جرّبي الرقم اللي قبل الحد واللي بعده.",[["الإجمالي","249","250","251"]],([i])=>{
- const x=249+i,d=i?x/10:0;
- return calc(`${x} >= 250 → ${i?'true':'false'}`)+bar(x-d,d,x)+calc(`${x} − ${d} = ${num(x-d)}`)+hint(i?"اللون التاني هو الخصم. علامة المساواة بتخلّي 250 نفسها تاخد الخصم.":"249 لسه أقل من الحد. مفيش خصم وهندفع السعر كله.");
-});
+Object.assign(labs,BondqSteps.labs);
 lab("margin","جزء معفى وجزء خاضع","شرائح افتراضية للتدريب. أول 1000 جنيه معفاة، والباقي عليه 10%.",[["الدخل","900","1000","1300","2000"]],([i])=>{
  const x=[900,1000,1300,2000][i],extra=Math.max(x-1000,0);
  return bar(x-extra,extra,x)+`<p>المعفى ${x-extra} جنيه، والخاضع ${extra} جنيه.</p>`+calc(`${extra} × 10% = ${extra/10}`)+hint(extra?"حسبنا 10% من الجزء اللي زاد عن الإعفاء بس.":"الدخل كله لسه جوه حد الإعفاء.");
@@ -202,47 +191,140 @@ lab("rate","من الزيارة للطلب","كل مية زيارة جابوا 5
 const byUnit={
  "stats-1":["spread","average"],"stats-2":["dice","coin","order"],"stats-3":["draw","bayes"],
  "stats-4":["discrete","binom","poisson"],"stats-5":["normal"],"stats-6":["ci"],"stats-7":["test"],"stats-8":["correl"],
- "eb-6":["types","loop"],"eb-7":["cart"],"pf-4":["margin"],"pf-5":["gap"],"risk-9":["ale"],
+ "eb-6":["types","loop","bill"],"eb-7":["cart"],"pf-4":["margin"],"pf-5":["gap"],"risk-9":["ale"],
  "eis-3":["stock"],"eis-5":["stock"],"iti-4":["return"],"eis-4":["time"],"eb-4":["rate"]
 };
 const forFamily={
  "samplevar-v5":"spread",mean:"average","range-v5":"average",choose:"order","perm-v5":"order",
  "without-v5":"draw","bayes-v5":"bayes","atleast-v5":"binom",binomial:"binom","poisson-v5":"poisson",
  normal:"normal","negativez-v5":"normal",se:"ci","confidence-v5":"ci",hypothesis:"test",
- budget:"gap",tax:"margin",ale:"ale",cart:"cart",conversion:"rate",retention:"return",process:"time"
+ budget:"gap",tax:"margin",ale:"ale",conversion:"rate",retention:"return",process:"time"
 };
-const forStep={stats:[null,"average","spread","dice","draw","binom","normal","ci","test","correl"],js:[null,null,null,"types",null,"cart","cart","loop",null,"loop",null,null,null]};
+const forStep={stats:[null,"average","spread","dice","draw","binom","normal","ci","test","correl"],js:[null,null,null,"types",null,"cart","bill","loop",null,"loop","types",null,null]};
+// Unscored questions and interactive examples use their own state, never the exam record.
+function askUrl(message){
+ // Isolate formulas inside Arabic WhatsApp lines, especially plus, quotes and comparisons.
+ const safe=(message.toWellFormed?.()??message).replace(/[\x20-\x7e×÷−→]+/g,part=>{
+  if(!/[=+*<>÷×]|Number\(|\[\d/.test(part))return part;
+  return part.replace(/^( *)(.+?)( *)$/,(_,before,formula,after)=>before+"\u2066"+formula+"\u2069"+after);
+ });
+ return "https://wa.me/201273755316?text="+encodeURIComponent(safe);
+}
+function ask(message,label="اسألي بابا"){
+ return '<div class="lx-ask"><a class="button" href="'+e(askUrl(message))+'" target="_blank" rel="noopener noreferrer">'+e(label)+'</a>'+
+  '<button type="button" data-copy-question>انسخي السؤال</button><small role="status">هتراجعي الرسالة في واتساب قبل ما تبعتيها.</small></div>';
+}
+function updateAsk(box,msg){
+ const link=box.querySelector(".lx-ask a");
+ if(!link)return;
+ link.setAttribute("href",askUrl(msg));
+ const area=link.parentElement;
+ area.querySelector("textarea")?.remove();
+ area.querySelector("small").textContent="هتراجعي الرسالة في واتساب قبل ما تبعتيها.";
+}
+async function copyQuestion(btn){
+ const area=btn.closest(".lx-ask"),output=area.querySelector("small");
+ const text=new URL(area.querySelector("a").getAttribute("href")).searchParams.get("text");
+ area.querySelector("textarea")?.remove();
+ try{
+  await navigator.clipboard.writeText(text);
+  output.textContent="اتنسخت الرسالة. افتحي المحادثة والصقيها هناك.";
+ }catch{
+  const field=document.createElement("textarea");
+  field.readOnly=true;field.value=text;field.setAttribute("aria-label","نص السؤال للنسخ");
+  area.append(field);field.focus();field.select();
+  output.textContent="اضغطي مطول على الرسالة واختاري نسخ.";
+ }
+}
+function labMessage(key,s,options){
+ const l=labs[key];
+ const bits=l.sets.map(([title,...opts],i)=>title+" · "+(key==="spread"&&i===0?valueSets(options)[s[i]].join("، "):opts[s[i]]));
+ const box=document.createElement("div");
+ box.innerHTML=l.render(s,options);
+ const detail=[...box.querySelectorAll(".js-block,.js-result,.js-why,.lx-calc,.lx-note")].map(el=>
+  el.classList.contains("js-result")?el.firstChild.textContent+" "+el.lastChild.textContent:el.textContent).join("\n");
+ return ["يا بابا، وقفت في تجربة «"+l.title+"».",l.caption,key==="loop"?"prices = [20, 15, 5]":null,...bits,detail.slice(0,520),"ممكن تشرحلي الخطوة دي؟"].filter(Boolean).join("\n\n");
+}
+function stepper(key,v){
+ const [, ...labels]=labs[key].sets[0],end=labels.length-1;
+ return '<div class="js-next"><button type="button" data-move="-1" '+(v===0?"disabled":"")+'>رجوع</button><button type="button" class="primary" data-move="'+(v===end?-end:1)+'">'+
+ (v===end?"من الأول":v===end-1?"ليه وقفنا؟":"ضيفي "+labels[v+1])+'</button></div>';
+}
 function visual(key,options=[]){
  if(!has(labs,key))return "";
  const l=labs[key],s=l.sets.map(()=>0);
- return `<section class="lx-demo" data-lab="${key}" data-values="${options.join(',')}">
- <h3>${l.title}</h3><p>${l.caption}</p>
- ${l.sets.map(([title,...opts],i)=>`<div role="group" aria-label="${e(title)}" class="lx-choices"><b>${title}</b>${opts.map((v,j)=>`<button type="button" data-set="${i}" data-pick="${j}" aria-pressed="${j===0}">${e(key==="spread"&&i===0?valueSets(options)[j].join("، "):v)}</button>`).join("")}</div>`).join("")}
- <div class="lx-result" aria-live="polite" aria-atomic="true">${l.render(s,options)}</div></section>`;
+ const controls=l.stepper?"":l.sets.map(([title,...opts],i)=>
+  '<div role="group" aria-label="'+e(title)+'" class="lx-choices"><b>'+e(title)+'</b>'+
+  opts.map((v,j)=>'<button type="button" data-set="'+i+'" data-pick="'+j+'" aria-pressed="'+(j===0)+'">'+e(key==="spread"&&i===0?valueSets(options)[j].join("، "):v)+'</button>').join("")+'</div>').join("");
+ return '<section class="lx-demo" data-lab="'+key+'" data-step="0" data-values="'+e(options.join(","))+'">'+
+ '<h3>'+e(l.title)+'</h3><p>'+e(l.caption)+'</p>'+controls+
+ '<div class="lx-result" aria-live="polite" aria-atomic="true">'+l.render(s,options)+'</div>'+
+ (l.stepper?stepper(key,0):"")+(l.more?.()||"")+ask(labMessage(key,s,options))+'</section>';
 }
-const fold=(key,opts=[])=>has(labs,key)?`<details class="lx-fold"><summary>جرّبي بنفسك · ${labs[key].title}</summary>${visual(key,opts)}</details>`:"";
+const fold=(key,opts=[])=>has(labs,key)?'<details class="lx-fold"><summary>جربي بنفسك · '+e(labs[key].title)+'</summary>'+visual(key,opts)+'</details>':"";
 const digits=q=>(q.q.match(/\d+(?:\.\d+)?/g)||[]).map(Number);
 function forQuestion(q){
- const trace=Number(q.id.split("-").at(-1));
- const key=forFamily[q.family]||(q.kind==="coding"?([7,8,31].includes(trace)?"types":[19,20,21,24,25,26].includes(trace)?"loop":[13,16,17].includes(trace)?"cart":null):null);
+ const trace=q.id.startsWith("js-trace-")?Number(q.id.split("-").at(-1)):0;
+ const key=forFamily[q.family]||([7,8,31].includes(trace)||q.skill==="to-number"||q.id==="lesson-quiz-eb-6"?"types":
+  [19,20,21,24,25,26,29].includes(trace)||q.skill==="loop-total"?"loop":[13,16,17].includes(trace)||q.skill==="cart"?"cart":null);
  return fold(key,key==="spread"?digits(q).slice(0,3):[]);
+}
+function questionMessage(id,chosen){
+ const [q,right,other,why]=cases[id];
+ const u=units.find(x=>x.id===id)||units.find(x=>x.id==="eb-6");
+ const subject=subjects.find(x=>x.id===u?.sid);
+ const title=(id==="loop-check"?"تجميع الأسعار":id==="bill-check"?"حساب الخصم":u?.title);
+ return ["يا بابا، محتاجة أفهم السؤال ده.",[subject?.title,title].filter(Boolean).join(" · "),q,
+  chosen===undefined?"لسه مش عارفة أختار بين «"+right+"» و«"+other+"».":"اخترت «"+(chosen?other:right)+"».\nالشرح اللي ظهر لي\n"+why].join("\n\n");
 }
 function check(id){
  if(!has(cases,id))return "";
- const [q,right,other]=cases[id];
- return `<section class="lx-check" data-case="${id}"><small class="eyebrow">سؤال من غير درجات</small><h3>${e(q)}</h3><div class="lx-choices">${(q.length%2?[1,0]:[0,1]).map(i=>`<button type="button" data-check="${i}" aria-pressed="false">${e(i?other:right)}</button>`).join("")}</div><div class="lx-reason" role="status"></div></section>`;
+ const [q,right,other]=cases[id],format=["eb-6","loop-check","bill-check"].includes(id)?BondqSteps.inline:rich;
+ return '<section class="lx-check" data-case="'+id+'"><small class="eyebrow">جربي من غير درجات</small><h3>'+format(q)+'</h3><div class="lx-choices">'+
+ (q.length%2?[1,0]:[0,1]).map(i=>'<button type="button" data-check="'+i+'" aria-pressed="false">'+format(i?other:right)+'</button>').join("")+
+ '</div><div class="lx-reason" role="status"></div>'+ask(questionMessage(id))+'</section>';
+}
+const topics=[["types","نص ولا رقم؟","eb-6"],["loop","جمع الأسعار","loop-check"],["bill","الخصم","bill-check"]];
+function course(){
+ return '<div class="js-course"><div class="js-topics" role="group" aria-label="اختاري فكرة">'+
+ topics.map(([,name],i)=>'<button type="button" data-topic="'+i+'" aria-pressed="'+(i===0)+'">'+name+'</button>').join("")+'</div>'+
+ topics.map(([key,,id],i)=>'<div class="js-part" '+(i?"hidden":"")+'><div class="js-stage">'+visual(key)+'</div>'+check(id)+
+ (i+1<topics.length?'<button type="button" data-next-topic="'+(i+1)+'" class="button primary">كملي مع '+topics[i+1][1]+' ←</button>':'<a href="#/cart-lab" class="button primary">جربي تحسبي فاتورة بنفسك</a>')+'</div>').join("")+'</div>';
 }
 document.addEventListener("click",event=>{
- const b=event.target.closest("button[data-pick],button[data-check]");if(!b)return;
+ const b=event.target.closest("button[data-pick],button[data-check],button[data-move],button[data-topic],button[data-next-topic],button[data-copy-question]");if(!b)return;
+ if(b.hasAttribute("data-copy-question"))return void copyQuestion(b);
+ if(b.hasAttribute("data-topic")||b.hasAttribute("data-next-topic")){
+  const group=b.closest(".js-course"),i=Number(b.dataset.topic??b.dataset.nextTopic);
+  const buttons=group.querySelectorAll("[data-topic]");
+  buttons.forEach((el,j)=>el.setAttribute("aria-pressed",String(j===i)));
+  group.querySelectorAll(".js-part").forEach((el,j)=>el.hidden=i!==j);
+  if(b.hasAttribute("data-next-topic")){buttons[i].focus({preventScroll:true});group.scrollIntoView({block:"start"});}
+  return;
+ }
  const box=b.closest(".lx-demo,.lx-check");if(!box)return;
+ if(b.hasAttribute("data-move")){
+  const key=box.dataset.lab,v=Number(box.dataset.step)+Number(b.dataset.move);
+  if(v<0||v>=labs[key].sets[0].length-1)return;
+  box.dataset.step=v;
+  box.querySelector(".lx-result").innerHTML=labs[key].render([v]);
+  box.querySelector(".js-next").outerHTML=stepper(key,v);
+  const controls=box.querySelectorAll("[data-move]");
+  controls[b.dataset.move==="-1"&&v?0:1].focus({preventScroll:true});
+  updateAsk(box,labMessage(key,[v],[]));return;
+ }
  b.parentElement.querySelectorAll("button").forEach(el=>el.setAttribute("aria-pressed",String(el===b)));
  if(b.hasAttribute("data-check")){
-  const [,answer,,why]=cases[box.dataset.case],right=b.dataset.check==="0";
-  box.querySelector(".lx-reason").innerHTML=`<p><b class="${right?"good":"bad"}">${right?"بالظبط.":"راجعيها تاني. الإجابة «"+e(answer)+"»."}</b> ${e(why)}</p>`;return;
+  const id=box.dataset.case,[,answer,,why]=cases[id],right=b.dataset.check==="0";
+  const format=["eb-6","loop-check","bill-check"].includes(id)?BondqSteps.inline:rich;
+  const start=right?"بالضبط. ":id==="eb-6"?"الـ 25 تطلع لو حسبناها كفلوس. ":"الإجابة «"+format(answer)+"». ";
+  box.querySelector(".lx-reason").innerHTML='<p><b class="'+(right?"good":"bad")+'">'+start+'</b>'+format(why)+'</p>';
+  updateAsk(box,questionMessage(id,Number(b.dataset.check)));return;
  }
- const state=[...box.querySelectorAll('[aria-pressed="true"]')].map(el=>Number(el.dataset.pick));
+ const state=[...box.querySelectorAll('[data-pick][aria-pressed="true"]')].map(el=>Number(el.dataset.pick));
  const nums=box.dataset.values?box.dataset.values.split(",").map(Number):[];
  box.querySelector(".lx-result").innerHTML=labs[box.dataset.lab].render(state,nums);
+ updateAsk(box,labMessage(box.dataset.lab,state,nums));
 });
 let subjects=[],units=[];
 function setup(data){subjects=data;units=subjects.flatMap(s=>s.units);}
@@ -250,6 +332,7 @@ function menuLink(id){const u=units.find(x=>x.id===id);return `<a href="#/exampl
 function page(id){
  const u=units.find(x=>x.id===id),s=subjects.find(x=>x.units.includes(u));
  if(!u||!has(cases,id))return `<div class="lx-index"><a class="crumb" href="#/">الرئيسية ←</a><h1>جرّبي بنفسك</h1><p>اختاري درس. غيّري الأرقام أو جرّبي سؤال صغير. التجارب من غير درجات. لو عندك محاولة مفتوحة، تقدري ترجعي تكمّليها من آخر سؤال.</p><div class="lx-quick">${["stats-1","stats-2","stats-5","eb-6"].map(menuLink).join("")}</div>${[...subjects].sort((a,b)=>Number(b.id==="stats")-Number(a.id==="stats")).map(s=>`<details class="card section"><summary>${e(s.title)} · ${s.units.length}</summary><div class="lx-list">${s.units.map(x=>menuLink(x.id)).join("")}</div></details>`).join("")}</div>`;
+ if(id==="eb-6")return `<div class="lx-page"><a class="crumb" href="#/examples">كل التجارب ←</a><h1>جربي الكود من غير ما تكتبيه</h1><div class="card section">${course()}</div><div class="row section"><a class="button" href="#/s/eb/u/eb-6">الدرس كامل</a><a class="button" href="#/foundation/js">تأسيس البرمجة</a></div></div>`;
  const keys=byUnit[id]||[];
  return `<div class="lx-page"><a class="crumb" href="#/examples">كل التجارب والأسئلة ←</a><h1>${e(u.title)}</h1>
  ${keys.length?`<div class="card section">${visual(keys[0])}${keys.slice(1).map(k=>fold(k)).join("")}</div>`:`<div class="card section"><h3>موقف من الواقع</h3><p>${e(u.example)}</p></div>`}
@@ -258,6 +341,7 @@ function page(id){
 function augment(seg){
  if(seg[0]==="s"&&seg[2]==="u"&&has(cases,seg[3])){
   const el=document.querySelector("#main .card.example"),id=seg[3];
+  if(id==="eb-6"){el?.insertAdjacentHTML("beforeend",course());return;}
   el?.insertAdjacentHTML("beforeend",(byUnit[id]||[]).map(k=>fold(k)).join("")+`<details class="lx-fold"><summary>فهمتِ الفكرة؟ اختبريها في موقف تاني</summary>${check(id)}</details>`);
  }
 }
@@ -292,7 +376,7 @@ function tutor(q,raw){
  case "budget":return `دفعت الدولة ${b} مليون وكان معاها ${a} مليون إيرادات. محتاجة كام عشان تكمّل؟ الفرق ${b-a} مليون. العجز هنا بنعبّر عنه كمقدار موجب.`;
  case "tax":return `شِيلي الجزء المعفى الأول. من دخل ${c} فيه ${a} معفاة، فاضل ${c-a} بس. الضريبة ${b}% من الباقي، مش من الدخل كله.`;
  case "ale":return `خسارة المرة الواحدة ${b}% من ${a} يعني ${num(a*b/100)}. السنة فيها في المتوسط ${c} من المرّات. اضربي خسارة المرة في المعدل السنوي.`;
- case "cart":return `الإجمالي قبل الخصم ${a*b} جنيه. الخصم ${num(a*b*c/100)} جنيه. المطلوب اللي هتدفعيه، يعني ${100-c}% من الإجمالي قبل الخصم.`;
+ case "cart":return `معاكي ${a} قطع والقطعة بـ ${b} جنيه. اضربي العدد في السعر يطلع ${a*b}. السؤال هنا مديكي خصم ${c}% من غير حد أدنى. قيمة الخصم ${num(a*b*c/100)} جنيه. اطرحيها من الحساب، هتدفعي ${num(a*b*(100-c)/100)} جنيه.`;
  case "conversion":return `من كل ${a} زيارة طلع ${b} طلب. نقسم الطلبات على الزيارات. السؤال بالمية، فنضرب في 100 قبل التقريب. النتيجة ${num(b/a*100)}%.`;
  case "retention":return `اللي رجعوا ${b}، واللي ما رجعوش ${a-b}. عايزين المجموعة الأولى من أصل ${a}. بعد القسمة نضرب في 100 عشان تبقى نسبة مئوية.`;
  case "process":return `وفّرنا ${a-b} دقيقة. السؤال عن اللي وفّرناه، فده اللي يتحط فوق. بنقارن بالوقت قبل التغيير، يبقى ${a} هو المقام. حوّلي الناتج لنسبة مئوية.`;
@@ -372,7 +456,7 @@ const tips={
  "المنصة بتحصّل مقابل مع كل طلب، حتى لو مفيش اشتراك شهري.",
  "قسمّي عدد اللي اشتروا على عدد الزيارات، وبعدها اضربي في 100 عشان تحوّلي النتيجة لنسبة مئوية.",
  "العميل عرف كل اللي هيدفعه قبل ما يوافق. إيه تأثير ده على ثقته في المتجر؟",
- "بصّي لعلامات التنصيص حوالين 2. مع علامة الجمع، وجود نص هيخلّي القيم تتكتب جنب بعض.",
+ "شايفة العلامتين حوالين '2'؟ دي كتابة، عشان كده 3 هتتكتب جنبها فتظهر '23'. لو شيلنا العلامتين هنجمع رقمين فيطلع 5.",
  "المطلوب إظهار الحروف زي ما هي، حتى لو فيها علامات شكلها زي وسوم الصفحة. دوري على الخاصية اللي بتتعامل مع المحتوى كنص."
  ]
 };
@@ -428,5 +512,5 @@ function codeQuiz(q){
  return {type:"mcq",q:prompt,code,choices:[right,other],answer:0,a:why,id:"trace-again-"+n};
 }
 
-window.BondqLearn={tip,codeQuiz,setup,augment,page,tutor,forQuestion,caseFor,plain,rich,step:(k,i)=>fold(forStep[k]?.[i])};
+window.BondqLearn={ask,askUrl,updateAsk,tip,codeQuiz,setup,augment,page,tutor,forQuestion,caseFor,plain,rich,step:(k,i)=>fold(forStep[k]?.[i])};
 })();

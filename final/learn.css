@@ -73,3 +73,73 @@
 .lx-demo .lx-choices button:hover{transform:none}
 .lx-fold[open] .lx-why,.lx-fold[open] .lx-check{margin-bottom:0}
 @media print{.lx-result .lx-hit{outline:2px solid currentColor}}
+/* Beginner examples and help share a compact layout in both themes. */
+.js-course,.js-part,.js-stage,.js-reading,.js-course .lx-check,.lx-ask,.js-line,.f-choice,.p-help .choices{min-width:0;max-width:100%}
+.js-course{margin:16px auto 0;max-width:670px;scroll-margin-top:14px}
+.js-course [hidden]{display:none!important}
+.js-topics,.js-next,.js-items{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.js-topics{padding:4px;background:var(--bg);border-radius:16px;margin-bottom:18px}
+.js-topics button{line-height:1.45;font-size:.91rem;padding:8px 4px;background:transparent;border:1px solid transparent;color:var(--muted)}
+.js-topics button[aria-pressed=true]{background:var(--paper);color:var(--good);border-color:var(--line);box-shadow:0 2px 6px #0001}
+.js-part>.primary{width:100%;margin-top:14px}
+.js-part>.lx-check{margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
+.js-result,.js-bill,.js-items>div,.js-line,.js-block,.lx-ask textarea{border-radius:12px}
+.js-result{background:color-mix(in srgb,var(--good) 9%,var(--paper));border:1px solid color-mix(in srgb,var(--good) 36%,var(--paper));padding:9px 12px;color:var(--good);display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:10px 0}
+.js-result strong{font-size:1.22rem;line-height:1.65;font-variant-numeric:tabular-nums}
+.js-result small{font-size:.9rem;font-weight:bold}
+.js-bill{display:grid;grid-template-columns:auto auto;justify-content:space-between;padding:12px;background:var(--bg);gap:4px 8px}
+.js-bill b,.js-bill bdi{text-align:end;align-self:center;font-weight:bold}
+.js-items>div{padding:6px 2px;direction:rtl;background:var(--bg);border:1px solid var(--line);line-height:1.65;text-align:center}
+.js-items small{display:block;font-size:.87rem}
+.js-items strong{font-size:1.25rem}
+.js-items .is-done{border-color:var(--good);color:var(--good)}
+.js-items .is-now{border-color:var(--good);background:var(--good);color:var(--paper)}
+.js-next{grid-template-columns:1fr 2fr;margin:12px 0}
+.js-next button{padding-inline:6px}
+.js-walk{border:1px solid var(--line);border-radius:13px;padding:0 12px;margin:12px auto;background:var(--paper);color:var(--ink);box-shadow:none}
+.js-walk>summary{cursor:pointer;font-size:1rem;line-height:1.65;font-weight:bold;padding:12px 0;color:var(--good);list-style:revert;border:0}
+.js-line{padding:10px 0;line-height:1.8}
+.js-line+.js-line{border-top:1px dashed var(--line);border-radius:0}
+.js-line>span{display:block;margin-top:4px}
+.js-token,.js-block,.js-row{unicode-bidi:isolate;direction:ltr;font-family:ui-monospace,Consolas,monospace;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.js-token{font-size:.94em;font-weight:600}
+.js-line>.js-token,.js-row,.js-block{display:block;text-align:left;background:var(--bg);padding:9px 10px;font-size:clamp(.9rem,2.1vw,1rem);line-height:1.7;border-radius:11px;color:var(--ink)}
+.js-line>.js-token{color:var(--good)}
+.js-block{margin:8px 0 14px;font-weight:600}
+.js-row{margin:0;padding-block:2px;border-radius:0}
+.js-row:first-of-type{border-radius:8px 8px 0 0;padding-top:8px}
+.js-row:last-of-type{border-radius:0 0 8px 8px;padding-bottom:8px}
+.js-prompt{overflow-wrap:anywhere;font-size:1.22rem;line-height:1.75}
+.js-copy{white-space:normal;line-height:1.85;overflow-wrap:anywhere}
+.js-copy .js-row+.js-row{margin-top:0}
+.lx-ask{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;margin:14px 0 2px;line-height:1.65}
+.lx-ask .button,.lx-ask button{min-height:44px;padding:8px 12px;font-size:.95rem}
+.lx-ask a.button{background:var(--paper);border-color:var(--good);color:var(--good)}
+.lx-ask button{background:transparent;color:var(--muted);border-color:transparent;text-decoration:underline;text-underline-offset:4px;font-weight:400;padding-inline:4px}
+.lx-ask small{width:100%;color:var(--muted);font-size:.83rem}
+.lx-ask textarea{width:100%;min-height:130px}
+.lx-demo[data-lab="types"] .lx-result,.lx-demo[data-lab="loop"] .lx-result,.lx-demo[data-lab="bill"] .lx-result,.lx-demo[data-lab="cart"] .lx-result{margin-top:10px;border-top:0;padding-top:0}
+.lx-demo .lx-choices,.lx-check .lx-choices{align-items:stretch}
+.lx-demo .lx-choices button,.lx-check .lx-choices button{flex-basis:28%;min-width:fit-content}
+.lx-choices button,.f-choice button,.p-help .choices button,.p-choices button,.p-actions button{white-space:normal;max-width:100%;overflow-wrap:anywhere;min-width:0}
+.lx-choices button>span,.f-choice button>span,.p-choices button>span,.p-help .choices button>span{min-width:0}
+.lx-choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ink)}
+.lx-ask :focus-visible,.js-course :focus-visible,.js-walk>summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#f-app .f-code,.p-help .f-code{padding:12px}
+.f-bottom,.f-help{margin-top:12px}
+#f-app .f-bottom button{height:auto}
+.p-question .js-row,.p-help .js-row,.p-explain .js-row{white-space:pre-wrap}
+.p-explain .js-copy,.p-help .js-copy,.p-result .js-copy{white-space:normal}
+@media(max-width:480px){
+ .js-topics{gap:3px}.js-topics button{font-size:.88rem}
+ .js-next button,.js-items small{font-size:.88rem}
+ .lx-demo[data-lab="types"] .lx-choices button{min-width:0}
+ .lx-demo .lx-choices button,.lx-check .lx-choices button{font-size:.96rem}
+ .p-help,.p-explain{padding:12px}
+ .p-question .lx-fold{padding-inline:8px}
+ .p-question .lx-ask{gap:4px}
+ .js-line>.js-token,.js-block,.js-row{font-size:.89rem;padding-inline:7px}
+ .js-walk{padding-inline:9px}
+ .lx-demo[data-lab="loop"] .js-why{min-height:7.4em}
+}
+@media print{.lx-ask,.js-next,.js-topics,.js-part>.primary{display:none}}
