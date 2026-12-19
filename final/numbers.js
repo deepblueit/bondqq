@@ -113,12 +113,68 @@ for(const [k,title,l,a,b,x,y] of [
 make("elapsed","وقت العملية بالدقايق",[["التجهيز",20],["المراجعة",10],["الانتظار",50]],(a,b,c)=>[fmt(a+b+c),"الشغل الفعلي خد "+fmt(a+b)+" دقيقة. العميلة استنت كمان "+c+" دقيقة، فنجمع التلاتة.",a+" + "+b+" + "+c+" ≈ "+fmt(a+b+c)]);
 make("text","لو كتبناها كنص أو كرقم",[["نكتب إيه؟",20],["نزود كام؟",5]],(a,b)=>["'"+a+b+"' / "+fmt(a+b),"لو القيمة الأولى بين علامتين، الجمع بيكتب التاني جنبها.","'"+a+"' + "+b+" → '"+a+b+"'","لو حولنا الأولى لرقم، الاتنين هيتجمعوا حسابيا.","Number('"+a+"') + "+b+" → "+fmt(a+b)]);
 make("loop","نجمع 3 أسعار بالترتيب",[["السعر الأول",20],["السعر التاني",15],["السعر التالت",5]],(a,b,c)=>[fmt(a+b+c),"المجموع بيبدأ بصفر. رقم المكان الأول في القائمة صفر، لكن السعر نفسه "+a+".","0 + "+a+" = "+a,"في المكان رقم 1 نزود السعر التاني.",a+" + "+b+" ≈ "+fmt(a+b),"المكان رقم 2 فيه السعر التالت. بعدها وصلنا لنهاية القائمة.",fmt(a+b)+" + "+c+" ≈ "+fmt(a+b+c)]);
+
+// Additional paper questions. All lenses show the requested quantity first.
+make("four","المتوسط والوسيط والمدى",[2,4,4,6].map((n,i)=>real("القيمة "+(i+1),n)),(...x)=>{
+ const s=[...x].sort((a,b)=>a-b);
+ return ["المتوسط "+fmt(avg(...x)),"نجمع الأربعة ونقسم على عددهم. لو هنجيب الوسيط لازم نرتب الأول.",s.join("   |   "),"في النص قيمتين، هناخد متوسطهم. الوسيط "+fmt((s[1]+s[2])/2)+".","المدى هو المسافة بين أكبر وأصغر قيمة. هنا "+fmt(s[3]-s[0])+"."];
+});
+make("median","مين في النص؟",triple,(...x)=>{x.sort((a,b)=>a-b);return [x[1]+"","رتبنا التلات قيم من الأصغر للأكبر. خدي اللي بين الاتنين.",x.join("   |   ")]});
+make("mix","متوسط وتباين عدد الأحداث",[.1,.3,.4,.2].map((p,i)=>prob("احتمال "+i,p)),(...ps)=>{
+ const sum=ps.reduce((a,b)=>a+b,0);check(Math.abs(sum-1)<1e-9,"مجموع الاحتمالات دلوقتي "+fmt(sum)+". عدلي الباقي لحد ما يبقى المجموع 1 بالضبط.");
+ const m=ps.reduce((a,p,i)=>a+p*i,0),s=ps.reduce((a,p,i)=>a+p*i*i,0),v=Math.max(0,s-m*m);
+ return ["المتوسط "+fmt(m),"الاحتمالات مجموعها 1 وكلها من صفر لواحد. نضرب كل عدد في فرصته ونجمع عشان نطلع المتوسط.",ps.map((p,i)=>i+" × "+p).join(" + "),"لو ربعنا كل عدد قبل ضربه في فرصته، مجموعنا يبقى "+fmt(s)+". نطرح منه مربع المتوسط عشان نجيب التباين.",fmt(s)+" − ("+fmt(m)+")² ≈ "+fmt(v),"الانحراف المعياري هو جذر التباين، يعني "+fmt(Math.sqrt(v))+"."];
+});
+make("rank","ترتيب الطلبة في المادتين",[2,1,3,5,4].map((n,i)=>count("الطالب "+(i+1)+" في التانية",n,1,5)),(...r)=>{
+ check(new Set(r).size===5,"كل رتبة من 1 لـ 5 تستخدم مرة واحدة. بدلي مكان رقمين عشان الترتيب يكمل.");
+ const d=r.map((v,i)=>i+1-v),sum=d.reduce((a,b)=>a+b*b,0),p=1-sum/20;
+ return [fmt(p),"الترتيب في المادة الأولى ثابت من 1 لـ 5. نطرح رتبة كل طالب في التانية من رتبته في الأولى.",d.join("  |  "),"نربع كل فرق ونجمع. المجموع "+sum+". دول خمس طلبة من غير رتب مكررة، فنعوض في قانون سبيرمان.","1 − (6 × "+sum+") ÷ (5 × 24) = "+fmt(p),p>0?"كل ما نقرب من 1 يبقى فيه توافق أكبر في الترتيب.":p<0?"الاتجاه عكسي. اللي ترتيبه متقدم هنا بيميل يتأخر هناك.":"المعامل هنا صفر. مفيش اتجاه واضح في الرتب."]});
+make("one","نجاح واحد بالضبط",trials,(n,p)=>[fmt(n*p*(1-p)**(n-1)),"في "+n+" محاولة مستقلة، النجاح ممكن يكون في أي مكان من دول، والباقي لازم يفشل.",n+" × "+p+" × "+fmt(1-p)+"^"+(n-1),"متوسط عدد النجاحات "+fmt(n*p)+" وتباينه "+fmt(n*p*(1-p))+". لو عايزة واحد على الأقل اطرحي فرصة إن كله يفشل من الواحد. النتيجة "+fmt(-Math.expm1(n*Math.log1p(-p)))+"."]);
+make("ztest","اختبار المتوسط في الناحيتين عند 5%",[real("المتوسط المفترض",50),real("متوسط العينة",51),pos("انحراف المجتمع",10),count("حجم العينة",25)],(a,b,c,n)=>{
+ const se=c/Math.sqrt(n),z=(b-a)/se;
+ return [Math.abs(z)>=1.95996398454?"نرفض فرض العدم":"ما نرفضش فرض العدم","بنفترض عينة عشوائية مستقلة ومتوسط توزيعه طبيعي أو تقريبه مناسب. نقسم الانحراف المعلوم على جذر حجم العينة. الخطأ المعياري "+fmt(se)+".","نشوف الفرق بين متوسط العينة والرقم المفترض يساوي كام خطأ معياري.","Z = ("+b+" − "+a+") ÷ ("+c+" ÷ √"+n+") ≈ "+fmt(z),"الاختبار في الاتجاهين، فاللي يهمنا بعد القيمة عن الصفر بغض النظر عن الإشارة. الحد الحرج حوالي 1.96."]});
+make("faces","بالكتير كام صورة في رميتين؟",[count("أكبر عدد صور مقبول",1,0,2)],n=>[[.25,.75,1][n]+"","عندك أربع نتايج بنفس الفرصة لعملتين عادلتين مستقلتين. كتابة وكتابة فيها صفر، الاتنين المختلفين في كل واحدة صورة، وصورة وصورة فيها اتنين.",["قبلنا حالة واحدة بس وهي كتابة وكتابة.","بنقبل صفر أو واحدة، يعني 3 حالات من 4.","قبلنا كل الحالات. مفيش أكتر من صورتين."][n]]);
+make("diceMin","مجموع حجري نرد على الأقل",[count("أقل مجموع مقبول",10,2,12)],n=>{
+ const ways=Array.from({length:13-n},(_,i)=>6-Math.abs(7-n-i)),t=ways.reduce((a,b)=>a+b,0);
+ return [fmt(t/36),"كل حجر له 6 أوجه، يعني 36 زوج ليهم نفس الفرصة. عدد الطرق لكل مجموع من "+n+" لحد 12 بالترتيب ده.",ways.join(" + ")+" = "+t,"نجمعهم ونقسم على 36.",t+" ÷ 36 ≈ "+fmt(t/36)];
+});
+make("powerTime","قد إيه من البيانات والشغل اتأثر؟",[["دقايق من آخر نسخة للعطل",20],["دقايق التوقف",90],["أقصى فقد بالدقايق",15],["أقصى توقف بالساعات",2]],(a,b,c,d)=>[(a<=c&&b<=60*d)?"الاتنين اتحققوا":a<=c?"هدف البيانات بس اتحقق":b<=60*d?"هدف رجوع الخدمة بس اتحقق":"الاتنين عدوا المسموح",
+"بنرجع لورا من العطل لآخر نسخة. الفجوة "+a+" دقيقة، والحد المسموح RPO هو "+c+". "+(a<=c?"كده في الحدود.":"عدينا المسموح بـ "+fmt(a-c)+" دقيقة."),
+"للتوقف بنمشي لقدام. هدف RTO بالساعات، هنضربه في 60 عشان يبقى "+fmt(60*d)+" دقيقة. قارنيه بالتوقف الفعلي اللي هو "+b+" دقيقة."] );
+make("budgetDiff","العجز المتوقع والفعلي",[["إيراد الخطة",600],["مصروف الخطة",650],["إيراد فعلي",580],["مصروف فعلي",670]],(a,b,c,d)=>{
+ const label=x=>x>0?"عجز "+fmt(x):x<0?"فائض "+fmt(-x):"توازن",v=c-d-a+b;
+ return [label(d-c)+" فعلي","كنا متوقعين "+label(b-a)+".","الإيراد الفعلي "+c+" والمصروف "+d+". نقيس التغير في الرصيد بطرح رصيد الخطة من الفعلي.",v===0?"الرصيد زي الخطة.":(v>0?"الرصيد اتحسن بمقدار ":"الرصيد قل بمقدار ")+fmt(Math.abs(v))+"."]});
+make("primary","العجز مع الفوايد ومن غيرها",[["ضرايب",600],["رسوم",100],["مصاريف تشمل الفوايد",820],["الفوايد",50]],(a,b,c,d)=>{
+ check(d<=c,"الفوايد جزء من المصاريف، فلازم ما تزيدش عنها.");const r=a+b;
+ const label=x=>x>0?"عجز "+fmt(x):x<0?"فائض "+fmt(-x):"توازن";
+ return [label(c-r)+" إجمالي","نجمع الرسوم والضرايب، كده الإيراد "+fmt(r)+". نقارنه بكل المصاريف في الأول.","في الرصيد الأولي بنشيل الفوايد من المصاريف، يتبقى "+fmt(c-d)+". لما نقارنه بالإيراد يطلع "+label(c-d-r)+"."]});
+make("spend","تجميع النفقات",[["أجور",200],["بناء مستشفى",150],["إعانات",50]],(a,b,c)=>[fmt(a+b+c),"الأجور مقابل شغل والبناء بيضيف مبنى هنستخدمه سنين. مجموع النفقات الحقيقية هنا "+fmt(a+b)+".","الإعانة تحويل للمستحق وبتدخل في الإجمالي برضه.",a+" + "+b+" + "+c+" ≈ "+fmt(a+b+c)]);
+make("compare","نسبة إتمام الشراء قبل وبعد",[count("بدأوا قبل",500),count("كملوا قبل",350,0),count("بدأوا بعد",600),count("كملوا بعد",450,0)],(a,b,c,d)=>{
+ check(a>=b&&c>=d,"في كل فترة، اللي كملوا ما ينفعش يكونوا أكتر من اللي بدأوا.");const before=b/a*100,after=d/c*100,v=after-before;
+ return [Math.abs(v)<1e-10?"النسبة ثابتة":(v>0?"زيادة ":"انخفاض ")+fmt(Math.abs(v))+(Math.abs(v)>=3&&Math.abs(v)<=10&&Math.abs(v)%1===0?" نقط مئوية":" نقطة مئوية"),"كل مجموعة نحسبها لوحدها. اقسمي عدد اللي كملوا على اللي بدأوا في نفس الفترة.",b+" ÷ "+a+" × 100 ≈ "+fmt(before)+"%",d+" ÷ "+c+" × 100 ≈ "+fmt(after)+"%","الفرق بين النسبتين بالنقط المئوية. المقارنة لوحدها مش كفاية عشان نقول إن الشحن سبب التغيير."]});
+make("counter","العداد هيقف فين؟",[count("البداية",1,0,500),count("نقف قبل",4,0,500)],(a,b)=>{
+ const n=Math.max(0,b-a),s=n*(a+b-1)/2;return [String(s),"بنبدأ بمجموع صفر. بنضيف قيمة العداد طول ما هو أصغر من "+b+".",n?(n<12?Array.from({length:n},(_,i)=>a+i).join(" + "):a+" + … + "+(b-1))+" = "+s:"الشرط من الأول مش متحقق، فمفيش جمع.","عدد المرات "+n+". "+b+" نفسها ما اتجمعتش."]});
+make("double","لجنة ولا مناصب؟",[count("عدد الناس",6,2)],n=>[fmt(n*(n-1)/2)+" لجنة","لو عندنا منصبين مختلفين نختار الأولى من "+n+" والتانية من "+(n-1)+".",n+" × "+(n-1)+" = "+fmt(n*(n-1)),"في اللجنة التبديل ما بيغيرش الفريق. نقسم عدد الترتيبات على 2."]);
+make("colors","حمرا في المرتين من غير إرجاع",[count("حمرا",4,0),count("زرقا",6,0)],(a,b)=>{
+ const n=a+b;check(n>=2,"لازم كرتين على الأقل في الكيس.");return a<2?["0","محتاجين كرتين حمرا مختلفتين وده مش موجود."]:[fmt(a*(a-1)/n/(n-1)),"أول حمرا من كل الكرات. لو طلعت، عدد الحمرا والعدد الكلي كل واحد فيهم بيقل واحد.",a+"/"+n+" × "+(a-1)+"/"+(n-1),"بنضرب الاحتمالين عشان المطلوب الاتنين سوا."]});
+for(const [k,back] of [["replace",true],["noreplace",false]]){
+ make(k,back?"كرتين بإرجاع":"كرتين من غير إرجاع",[count("حمرا",3,0),count("سودا",7,0)],(a,b)=>{
+ const n=a+b,m=back?n:n-1;check(m>0,"عدد الكرات مش كفاية للسحبتين بالطريقة دي.");const v=2*a*b/n/m;
+ return [fmt(v)+" لونين مختلفين","ينفع حمرا وبعدها سودا أو العكس. في السحبة التانية "+(back?"رجعنا الأولى، فكل الكرات موجودة.":"فيه كورة أقل من الأول."),"2 × "+a+"/"+n+" × "+b+"/"+m+" ≈ "+fmt(v),"الباقي كله من نفس اللون، ففرصته "+fmt(1-v)+"."]});
+}
+make("sets","منطقتين وفيه جزء مشترك",[prob("أ",.4),prob("ب",.5),prob("المشترك",.2)],(a,b,c)=>{
+ check(c<=Math.min(a,b)&&a+b-c<=1+1e-12,"راجعي المشترك. لازم ما يزيدش عن أي مجموعة والاتحاد ما يزيدش عن واحد.");
+ return ["الاتحاد "+fmt(a+b-c),"أ لوحدها "+fmt(a-c)+" وب لوحدها "+fmt(b-c)+". المشترك "+c+" بنعده مرة واحدة.","فرصة إن أ ما تحصلش "+fmt(1-a)+"، وإن ب ما تحصلش "+fmt(1-b)+"، وإن ولا واحدة تحصل "+fmt(Math.max(0,1-a-b+c))+".","للاستقلال نضرب احتمال أ في ب. حاصل الضرب "+fmt(a*b)+(Math.abs(a*b-c)<1e-12?" بيساوي المشترك. يبقى مستقلين.":" مختلف عن المشترك. يبقى مش مستقلين.")];
+});
+
+
+make("expected","متوسط عدد النجاحات",trials,(a,b)=>[fmt(a*b),"نضرب عدد المحاولات في فرصة النجاح في كل واحدة. ده المتوسط على تجارب كتير بنفس الشروط، وعلشان كده ممكن يبقى فيه كسر.",a+" × "+b+" ≈ "+fmt(a*b)]);
 const lessonSpecs={
- "eis-4":["elapsed","process"],"pf-4":["bands","tax","avgTax"],"pf-5":["budget","execution"],"iti-4":["retention"],"iti-8":["commission"],
- "risk-9":["ale","saving","score"],"risk-10":["saving"],"risk-12":["score"],
- "stats-1":["samplevar-v5","mean","range-v5"],"stats-2":["choose","perm-v5","union-v5","intersect"],"stats-3":["conditional","without-v5","pair","bayes-v5"],
- "stats-4":["atleast-v5","binomial","two","poisson-v5","calls"],"stats-5":["normal","inverse","tail"],"stats-6":["se","confidence-v5"],
- "stats-7":["hypothesis"],"stats-8":["regression","moving-v5"],"eb-3":["commission"],"eb-4":["buyers","abandon","complete"],"eb-6":["text","loop","checkout"],"eb-7":["checkout","cart"]
+ "eis-4":["elapsed","process"],"pf-4":["bands","tax","avgTax"],"pf-5":["budget","execution","budgetDiff","primary"],"pf-3":["spend"],"iti-4":["retention"],"iti-8":["commission"],
+ "risk-9":["ale","saving","score"],"risk-10":["saving"],"risk-11":["powerTime"],"risk-12":["score"],
+ "stats-1":["samplevar-v5","mean","median","range-v5","four"],"stats-2":["choose","perm-v5","union-v5","intersect","diceMin","faces"],"stats-3":["conditional","without-v5","pair","bayes-v5","sets","noreplace","replace"],
+ "stats-4":["atleast-v5","binomial","expected","one","two","poisson-v5","calls","mix"],"stats-5":["normal","inverse","tail"],"stats-6":["se","confidence-v5"],
+ "stats-7":["hypothesis","ztest"],"stats-8":["regression","moving-v5","rank"],"eb-3":["commission"],"eb-4":["buyers","abandon","complete","compare"],"eb-6":["text","loop","checkout"],"eb-7":["checkout","cart"]
 };
 const paper={
  stats:[["samplevar-v5",6,10,14],null,null,["pair"],["intersect"],["calls"],["two"],["tail"],["inverse"],["se",24,64],["hypothesis"],["moving-v5"]],
@@ -131,6 +187,28 @@ const direct={
  "dec26-eb-written-1":["complete"],"dec26-eb-written-2":["checkout",2,125,0],
  "lesson-mock-stats-0":["bayes-v5",70,1,4],"lesson-mock-stats-1":["atleast-v5",4,.25],"lesson-mock-stats-2":["confidence-v5",102,12,36]
 };
+const pairs={
+ "lesson-quiz-stats-1":["median",9,1,5],"lesson-quiz-stats-2":["choose",5],"lesson-quiz-stats-7":["hypothesis",.03,.05],
+ "lesson-quiz-pf-4":["bands",2500,1000,1000],"lesson-quiz-pf-5":["budget",800,950],"lesson-quiz-risk-9":["score",3,4],
+ "lesson-quiz-eb-4":["buyers",1000,40],"lesson-quiz-eb-6":["text",2,3],
+ "lesson-written-stats-1":["four"],"lesson-written-stats-2":["double"],"lesson-written-stats-3":["colors"],"lesson-written-stats-4":["one",5,.2],
+ "lesson-written-stats-5":["tail",50,5,60],"lesson-written-stats-6":["confidence-v5",50,8,64],"lesson-written-stats-7":["ztest"],"lesson-written-stats-8":["regression",10,2,5],
+ "lesson-written-risk-9":["ale",100000,20,.5],"lesson-written-eb-6":["checkout",3,100,0],
+ "lesson-mock-eb-1":["buyers",2000,80],"lesson-mock-eb-2":["checkout",4,60,0],"lesson-mock-risk-1":["ale",200000,25,.4],
+ "lesson-mock-pf-1":["spend"],"lesson-mock-pf-2":["primary"],
+ "dec26-iti-mcq-12":["commission",100,8],"dec26-pf-written-2":["budgetDiff"],"dec26-eb-written-1":["compare"],"dec26-eb-mcq-11":["counter"],
+ "dec26-stats-mcq-2":["faces"],"dec26-stats-mcq-3":["diceMin"],"dec26-stats-written-1":["mix"],"dec26-stats-written-2":["rank"],
+ "dec26-risk-written-2":["powerTime"],
+ "old-stats-q06":["noreplace"],"old-stats-q07":["replace"],"old-stats-q10":["sets"],"old-stats-q13":["sets",.3,.5,0],
+ "old-stats-q21":["sets",.7,.1,.07],"old-stats-q39":["bayes-v5",60,2,5],"old-stats-q40":["mix"],"old-stats-q41":["one",4,.2]
+};
+Object.assign(direct,pairs);
+const follow={
+ "dec26-stats-mcq-11":["hypothesis",.04,.01],"lesson-written-stats-8":["moving-v5",8,10,12],"lesson-mock-eb-1":["commission",16000,8],
+ "lesson-mock-stats-2":["ztest",100,102,12,36],"old-stats-q10":["sets",.3,.4,.1]
+};
+
+direct["lesson-quiz-stats-4"]=["expected",10,.3];
 function match(q){
  if(q.family){
   const key=q.family==="negativez-v5"?"normal":q.family;
@@ -141,7 +219,7 @@ function match(q){
  if(q.id in direct)return direct[q.id];
  if(q.id.startsWith("dec26-")&&q.type==="mcq")return paper[q.sid]?.[Number(q.id.split("-").pop())-1];
 }
-function compute(k,xs){
+function readInputs(k,xs){
  const s=specs.get(k);
  const args=s.fields.map(({name,min,max,int},i)=>{
   const str=String(xs[i]??"").trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[٫,،]/g,".").replace(/−/g,"-");
@@ -151,33 +229,89 @@ function compute(k,xs){
   check(n>=min&&n<=max,"خانة «"+name+"» محتاجة رقم "+(min===1e-8?"أكبر من صفر ولحد "+max:"بين "+min+" و"+max)+".");
   return n;
  });
- return s.calc(...args);
+ return args;
 }
-function output(lines){
- return '<div class="bp-total"><span>النتيجة</span><strong>'+rich(lines[0])+'</strong></div>'+lines.slice(1).map(t=>/[\u0600-\u06ff]/.test(t)?'<p>'+rich(t)+'</p>':'<div class="bp-equation" dir="ltr">'+rich(t)+'</div>').join("")+'<small>لو فيه كسور طويلة بنقرب للعرض بعد الحساب.</small>';
+function compute(k,xs){return specs.get(k).calc(...readInputs(k,xs));}
+// Keep the comparisons anchored to the learner's own numbers.
+function chart(key,xs){
+ const [a,b,c,d]=xs;
+ const bar=(caption,items)=>{
+  const max=Math.max(1e-12,...items.map(x=>Math.abs(x[1])));
+  return '<figure class="nx-bars"><figcaption>'+rich(caption)+'</figcaption>'+items.map(([label,value],i)=>
+  '<div><span>'+rich(label)+'</span><bdi dir="ltr">'+fmt(value)+'</bdi></div><div class="nx-track"><i style="width:'+Math.min(100,Math.abs(value)*100/max)+'%"></i></div>').join("")+'</figure>';
+ };
+ const parts=(cap,n,total)=>{
+  const fraction=Math.max(0,Math.min(1,n/total));
+  return '<div class="nx-parts"><div class="nx-track"><i style="width:'+fraction*100+'%"></i></div><small>'+rich(cap+' · '+fmt(n)+' من '+fmt(total))+'</small></div>';
+ };
+ switch(key){
+ case "mean":case "samplevar-v5":case "range-v5":case "median":case "moving-v5":case "four":{
+  const lo=Math.min(...xs),hi=Math.max(...xs),m=key==="median"?[...xs].sort((a,b)=>a-b)[1]:avg(...xs);
+  const x=n=>hi===lo?50:8+84*(n-lo)/(hi-lo);
+  return '<div class="nx-dots"><small>'+rich((key==="median"?"الخط عند الوسيط ":"الخط عند المتوسط ")+fmt(m))+'</small><div class="nx-plot" dir="ltr"><i style="left:'+x(m)+'%"></i>'+
+  xs.map((v,i)=>'<div><span style="left:'+x(v)+'%">'+fmt(v)+'</span></div>').join("")+'</div></div>';
+ }
+ case "faces":return '<div class="nx-dice" dir="ltr">'+[0,1,1,2].map((n,i)=>'<b class="'+(n<=a?"nx-fit":"")+'">'+["كتابة وكتابة","صورة وكتابة","كتابة وصورة","صورة وصورة"][i]+'</b>').join("")+'</div>';
+ case "diceMin":return '<div class="nx-dice nx-grid6" dir="ltr" aria-hidden="true">'+Array.from({length:36},(_,i)=>{const n=2+Math.floor(i/6)+i%6;return '<b class="'+(n>=a?"nx-fit":"")+'">'+n+'</b>'}).join("")+'</div><small>كل خانة مجموع رمية من الحجرين. اللي عليها خط هي اللي بنعدها.</small>';
+ case "bayes-v5":return bar("من كل 10000 قطعة، بنتوقع كام قطعة معيبة؟",[["من أ",a*b],["من ب",(100-a)*c]]);
+ case "conditional":return parts("وصلوا من المدفوعين",b,a);
+ case "retention":return parts("رجعوا من اللي جربوا",b,a);
+ case "buyers":return parts("اشتروا من الزوار",b,a);
+ case "abandon":return parts("سابوا السلة",a-b,a);
+ case "complete":return parts("كملوا الشراء",b,a);
+ case "without-v5":return parts("حمرا قبل السحب",a,a+b)+parts("حمرا بعد سحب أول واحدة",a-1,a+b-1);
+ case "budget":return bar("بالمليون",[["دخل",a],["اتصرف",b]]);
+ case "budgetDiff":return bar("الخطة واللي حصل فعلا",[["دخل متوقع",a],["دخل فعلي",c],["مصروف متوقع",b],["مصروف فعلي",d]]);
+ case "process":return bar("مدة الطلب بالدقايق",[["قبل",a],["بعد",b]]);
+ case "se":return bar("الخطأ المعياري مع تغيير العدد",[["عينة فيها "+b,a/Math.sqrt(b)],["عينة فيها "+(4*b),a/Math.sqrt(4*b)]]);
+ case "hypothesis":return bar("قيمة الاختبار والحد اللي هنقارن بيه",[["قيمة p",a],["الحد",b]]);
+ case "ale":return bar("الخسارة بالجنيه",[["حادث واحد",a*b/100],["متوسط السنة",a*b*c/100]]);
+ case "compare":return bar("نسبة إتمام الشراء لكل 100",[["قبل",100*b/a],["بعد",100*d/c]]);
+ case "saving":return bar("المبلغ المتوقع في السنة",[["قبل",a*b*c/100],["بعد مع التكلفة",a*b*d/100+xs[4]]]);
+ case "cart":return bar("قبل وبعد الخصم",[["تمن القطع",a*b],["بعد الخصم",a*b*(1-c/100)]]);
+ case "checkout":{const v=Number((a*b).toFixed(8)),x=v>=250?v*.9:v;return bar("الفاتورة بالجنيه",[["تمن القطع",v],["بعد الخصم",x],["مع الشحن",x+c]]);}
+ case "loop":return bar("المجموع بعد كل سعر",[["أول لفة",a],["تاني لفة",a+b],["تالت لفة",a+b+c]]);
+ case "mix":return bar("فرصة ظهور كل عدد",[["صفر",a],["واحد",b],["اتنين",c],["تلاتة",d]]);
+ case "rank":return '<div class="nx-rank"><svg viewBox="0 0 240 106" role="img" aria-label="كل خط بيربط ترتيب طالب واحد في المادتين">'+xs.map((v,i)=>'<path d="M'+(i*48+24)+' 28 L'+(v*48-24)+' 78" stroke="'+(v===i+1?'var(--good)':'var(--accent)')+'" stroke-width="3"/><text x="'+(i*48+24)+'" y="22">'+(i+1)+'</text><text x="'+(i*48+24)+'" y="99">'+(i+1)+'</text>').join("")+'</svg><small>كل خط بيوصل رتبة نفس الطالب في المادتين.</small></div>';
+ default:return "";
+ }
+}
+
+
+function output(lines,k,xs){
+ return '<div class="bp-total"><span>النتيجة</span><strong>'+rich(lines[0])+'</strong></div>'+chart(k,xs)+lines.slice(1).map(t=>/[\u0600-\u06ff]/.test(t)?'<p>'+rich(t)+'</p>':'<div class="bp-equation" dir="ltr">'+rich(t)+'</div>').join("")+'<small>التقريب في العرض بس. الحساب بيستخدم الرقم كامل.</small>';
 }
 const message=(k,x,v)=>["يا بابا، ممكن نفهم الحسبة دي سوا؟",specs.get(k).title,...specs.get(k).fields.map((f,i)=>f.name+" "+x[i]),"اللي ظهر لي",...v].join("\n");
 function demo(key,initial,open=false,original=false){
  const s=specs.get(key);if(!s)return "";
  const xs=s.fields.map((f,i)=>initial?.[i]??f.value),v=compute(key,xs);
  return `<details class="bp-math" data-calc="${key}" ${open?"open":""}><summary>${original?"جربي بأرقامك":"غيري الأرقام"} · ${s.title}</summary>
- <p>${original?"دي أرقام السؤال. ":""}امسحي أي رقم واكتبي مكانه رقم من عندك. هتشوفي الحسبة بتتغير تحت.</p>
- <div class="bp-fields">${s.fields.map(({name,int,min},i)=>`<label>${name}<input type="text" dir="ltr" inputmode="${min<0?"text":int?"numeric":"decimal"}" maxlength="20" autocomplete="off" value="${xs[i]}"></label>`).join("")}</div>
+ <p>${original?"ابدئي بأرقام المثال. ":""}امسحي أي رقم واكتبي مكانه رقم من عندك. هتشوفي الحسبة بتتغير تحت.</p>
+ <div class="bp-fields">${s.fields.map(({name,int,min},i)=>`<label>${name}<input type="text" dir="ltr" inputmode="${min<0?"text":int?"numeric":"decimal"}" maxlength="20" autocomplete="off" data-original="${xs[i]}" value="${xs[i]}"></label>`).join("")}</div>
  <div class="row"><button type="button" data-do-calc class="primary">احسبي</button><button type="button" data-undo-calc>رجعي الأرقام</button></div>
- <div class="bp-steps" aria-live="polite">${output(v)}</div>${BondqLearn.ask(message(key,xs,v))}</details>`;
+ <div class="bp-steps" aria-live="polite">${output(v,key,xs)}</div>${BondqLearn.ask(message(key,xs,v))}</details>`;
 }
 function update(box,reset=false){
  const k=box.dataset.calc,out=box.querySelector(".bp-steps"),ask=box.querySelector(".lx-ask");
- const xs=Array.from(box.querySelectorAll("input"),el=>{if(reset)el.value=el.getAttribute("value");return el.value});
+ const xs=Array.from(box.querySelectorAll("input"),el=>{if(reset)el.value=el.dataset.original;return el.value});
  try{
-  const v=compute(k,xs);out.innerHTML=output(v);ask.hidden=false;BondqLearn.updateAsk(box,message(k,xs,v));
+  const nums=readInputs(k,xs),v=specs.get(k).calc(...nums);out.innerHTML=output(v,k,nums);ask.hidden=false;BondqLearn.updateAsk(box,message(k,xs,v));
  }catch(err){out.innerHTML='<p class="bad">'+rich(err.message)+'</p>';ask.hidden=true;}
 }
 document.addEventListener("input",e=>{const box=e.target.closest("[data-calc]");if(box&&e.target.tagName==="INPUT")update(box)});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-do-calc],[data-undo-calc]");if(!b)return;
  const box=b.closest("[data-calc]");update(box,b.hasAttribute("data-undo-calc"));if(b.hasAttribute("data-do-calc"))box.querySelector(".bp-steps").scrollIntoView({block:"nearest"});
 });
-function forQuestion(q){const data=match(q);return data?demo(data[0],data.slice(1),false,true):""}
+function forQuestion(q){
+ const first=match(q);
+ if(!first)return "";
+ const render=(data,label)=>demo(data[0],data.slice(1),false,true).replace("جربي بأرقامك ·",label+" ·");
+ if(follow[q.id]){
+  const two=q.id==="dec26-stats-mcq-11";
+  return render(first,two?"عند 5%":"الجزء الأول")+render(follow[q.id],two?"عند 1%":"الجزء التاني");
+ }
+ return render(first,"جربي بأرقامك");
+}
 const lesson=id=>(lessonSpecs[id]||[]).map(k=>demo(k)).join("");
 window.BondqNumbers={lesson,forQuestion,compute,match,demo};
 })();

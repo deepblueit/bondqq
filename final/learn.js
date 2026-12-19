@@ -49,7 +49,7 @@ const cases = {
 "iti-7":["برنامج رشّح رفض طلب عميل من غير سبب واضح. إيه اللي يدعم الحوكمة؟","مراجعة بشرية مع توثيق السبب","اعتماد القرار من غير مراجعة","تحديد المسؤول وتسجيل سبب القرار بيسمح بالمراجعة وتصحيح الخطأ."],
 "iti-8":["تطبيق بيربط سائق براكب وبياخد عمولة. فين القيمة للراكب؟","يوصل لسائق مناسب بسهولة","العمولة اللي بياخدها التطبيق","القيمة هي المشكلة اللي اتحلّت للعميل. العمولة بتوضح المنصّة بتكسب إزاي."],
 "risk-1":["درجات الطلبة اتغيّرت بالغلط من غير ما تتسرب. أنهي خاصية اتأثرت مباشرة؟","سلامة البيانات","السرّية","المشكلة في دقة الدرجات. السرّية تخص مين يقدر يطّلع عليها."],
-"risk-2":["الكهربا بتقطع فجأة عن جهاز مهم. إيه اللي يدي الموظف وقت يحفظ الشغل ويقفله بأمان؟","وحدة طاقة احتياطية UPS","شاشة أكبر","وحدة الطاقة بتغذّي الجهاز فترة قصيرة وقت انقطاع التيار."],
+"risk-2":["النور قطع وجهازك لسه شغال على بطارية الـ UPS. آخر صفحة لسه ما اتحفظتش. تعملي إيه دلوقتي؟","أحفظ شغلي وأقفل الجهاز بأمان","أكمل كتابة لحد ما البطارية تخلص","البطارية كسبتك وقت قصير. لو استنيتي لحد آخر لحظة ممكن الجهاز يفصل قبل ما تحفظي. عشان كده بنحفظ الأول وبعدين نقفل بأمان."],
 "risk-3":["الشركة أصدرت تحديث أمان لبرنامج الشغل. إيه التصرف الأنسب؟","اختباره وتثبيته من المصدر الرسمي","تجاهله ما دام البرنامج شغّال","تشغيل البرنامج لوحده ما يثبتش إن مشاكله الأمنية اتحلّت."],
 "risk-4":["موظفة محتاجة تشوف أسماء المنتجات بس. أنهي صلاحية مناسبة؟","قراءة الأسماء المطلوبة فقط","تعديل كل الجداول","بنحدد أقل صلاحية تكفي المهمة ونراجعها لما الدور يتغيّر."],
 "risk-5":["وصل طلب مستعجل لتغيير بيانات الدفع. نعمل إيه قبل التنفيذ؟","نتأكد من صاحب الطلب بقناة معروفة","ننفذ عشان الرسالة مستعجلة","الاستعجال ما يثبتش الهوية. نرجع لوسيلة تواصل موثوقة عندنا من قبل الرسالة."],
@@ -329,16 +329,19 @@ document.addEventListener("click",event=>{
 });
 let subjects=[],units=[];
 function setup(data){subjects=data;units=subjects.flatMap(s=>s.units);}
-function menuLink(id){const u=units.find(x=>x.id===id);return `<a href="#/examples/${id}"><span>${e(u.title)}</span><small>${e(BondqPlay.title(id)||"موقف وسؤال")}</small></a>`;}
+function menuLink(id,featured=false){
+ const u=units.find(x=>x.id===id),s=subjects.find(y=>y.units.includes(u));
+ return `<a href="#/examples/${id}">${featured?'<small class="bp-source">'+e(s.title)+'</small>':""}<span>${e(featured?BondqPlay.title(id):u.title)}</span><small>${e(featured?u.title:BondqPlay.title(id))} ←</small></a>`;
+}
 function page(id){
  const u=units.find(x=>x.id===id),s=subjects.find(x=>x.units.includes(u));
- if(!u||!has(cases,id))return `<div class="lx-index"><a class="crumb" href="#/">الرئيسية ←</a><h1>جرّبي بنفسك</h1><p>اختاري موقف وبدلي قرارك، أو اكتبي أرقام من عندك وشوفي اللي هيتغير. التجارب هنا من غير درجات. لو عندك محاولة مفتوحة هتفضل محفوظة.</p><div class="row"><a class="button primary" href="#/finals">جربي امتحان بتصحيح فوري</a><a class="button" href="#/practice/all">كملي تدريبك</a></div><h2>تجربة من كل مادة</h2><div class="lx-quick">${["risk-2","stats-1","eb-6","pf-4","eis-4","iti-4"].map(menuLink).join("")}</div>${[...subjects].sort((a,b)=>Number(b.id==="stats")-Number(a.id==="stats")).map(s=>`<details class="card section"><summary>${e(s.title)} · ${s.units.length}</summary><div class="lx-list">${s.units.map(x=>menuLink(x.id)).join("")}</div></details>`).join("")}</div>`;
+ if(!u||!has(cases,id))return `<div class="lx-index"><a class="crumb" href="#/">الرئيسية ←</a><h1>جرّبي بنفسك</h1><p>اختاري موقف وبدلي قرارك، أو اكتبي أرقام من عندك وشوفي اللي هيتغير. التجارب هنا من غير درجات. لو عندك محاولة مفتوحة هتفضل محفوظة.</p><div class="row"><a class="button primary" href="#/finals">جربي امتحان بتصحيح فوري</a><a class="button" href="#/practice/all">كملي تدريبك</a></div><h2>ابدئي بتجربة من أي مادة</h2><div class="lx-quick">${["risk-2","stats-1","eb-6","pf-4","eis-4","iti-4"].map(id=>menuLink(id,true)).join("")}</div><h2>كل الدروس</h2><p>دوسي على اسم المادة، واختاري الدرس اللي واقفة عنده.</p>${[...subjects].sort((a,b)=>Number(b.id==="stats")-Number(a.id==="stats")).map(s=>`<details class="card section"><summary>${e(s.title)} · ${s.units.length}</summary><div class="lx-list">${s.units.map(x=>menuLink(x.id)).join("")}</div></details>`).join("")}</div>`;
  if(id==="eb-6")return `<div class="lx-page"><a class="crumb" href="#/examples">كل التجارب ←</a><h1>جربي الكود من غير ما تكتبيه</h1><div class="card section">${course()}</div><div class="row section"><a class="button" href="#/s/eb/u/eb-6">الدرس كامل</a><a class="button" href="#/foundation/js">تأسيس البرمجة</a></div></div>`;
  const keys=byUnit[id]||[];
  return `<div class="lx-page"><a class="crumb" href="#/examples">كل التجارب والأسئلة ←</a><h1>${e(u.title)}</h1>
  <div class="card section bp-main">${BondqPlay.example(id)}${keys.map(k=>fold(k)).join("")}</div>
  <div class="row section"><a class="button primary" href="#/examples">تجارب كل المواد</a><a class="button" href="#/finals/${s.id}">محاكاة الامتحان</a></div>
- <div class="card section">${check(id)}</div><div class="row section"><a class="button primary" href="#/s/${s.id}/u/${id}">ارجعي للدرس</a><a class="button" href="#/examples">جرّبي درس تاني</a></div></div>`;
+ <div class="card section">${check(id)}</div><div class="row section"><a class="button primary" href="#/s/${s.id}/u/${id}">ارجعي للدرس</a><a class="button" href="#/examples/${s.units[(s.units.indexOf(u)+1)%s.units.length].id}">تجربة تانية في نفس المادة ←</a></div></div>`;
 }
 function augment(seg){
  if(seg[0]==="s"&&seg[2]==="u"&&has(cases,seg[3])){
