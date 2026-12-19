@@ -25,7 +25,7 @@ function init(ctx){
  }
  reload();
  function refreshOther(){
-  if(location.hash.startsWith("#/sheets")||location.hash.startsWith("#/practice/")||location.hash.startsWith("#/finals")||["","#/","#/plan"].includes(location.hash))render();else refreshClock();
+  if(location.hash==="#/progress"||location.hash.startsWith("#/sheets")||location.hash.startsWith("#/practice/")||location.hash.startsWith("#/finals")||["","#/","#/plan"].includes(location.hash))render();else refreshClock();
  }
  window.addEventListener("storage",e=>{
   if(e.key!==key&&e.key!==null)return;
@@ -52,7 +52,8 @@ function init(ctx){
  const route=(sid="all",mode="")=>"#/practice/"+sid+(mode?"/"+mode:"");
  const button=(label,action,attrs="",cls="")=>`<button type="button" class="${cls}" data-p="${action}" ${attrs}>${label}</button>`;
  const helpBtn=id=>button(db.help[id]?"راجعي الشرح":"مش فاهمة","help",`data-q="${esc(id)}" data-step="1"`,"soft")+" "+button("اسألي بابا","help",`data-q="${esc(id)}" data-step="3"`);
- function record(id,status){if(status==="right")delete db.help[id];let h=hist(id);db.history[id]={tries:(h.tries||0)+1,ok:(h.ok||0)+(status==="right"?1:0),last:status,needs:status!=="right",at:now()};}
+ let markOrder=0;
+ function record(id,status){if(status==="right")delete db.help[id];let h=hist(id);db.history[id]={tries:(h.tries||0)+1,ok:(h.ok||0)+(status==="right"?1:0),last:status,needs:status!=="right",at:now(),order:++markOrder};}
  function markHelp(id){
   const h=hist(id),r=db.active,live=r&&!r.finished&&r.ids[r.i]===id&&location.hash.includes("/run");
   if(live&&!r.recorded?.[id])r.assisted[id]=true;
@@ -60,7 +61,7 @@ function init(ctx){
   save();
  }
  function subset(sid,src="final",unit="",type="all"){return all.filter(q=>(sid==="all"||q.sid===sid)&&(src==="all"||q.source===src||(src==="final"&&q.source!=="midterm"))&&(!unit||q.unit===unit)&&(type==="all"||(type==="objective"?obj(q):!obj(q))));}
- function statRow(sid){let qs=subset(sid,"all"),seen=qs.filter(q=>hist(q.id).tries||hist(q.id).needs).length,weak=qs.filter(q=>hist(q.id).needs).length,right=qs.filter(q=>hist(q.id).last==="right").length;return `<div class="p-stats"><div><strong>${qs.length}</strong><small>سؤال</small></div><div><strong>${seen}</strong><small>اتراجعوا</small></div><div><strong>${right}</strong><small>صح آخر مرة</small></div><div><strong>${weak}</strong><small>محتاجين مراجعة</small></div></div>`}
+ function statRow(sid){let qs=subset(sid,"all"),seen=qs.filter(q=>["right","wrong"].includes(hist(q.id).last)).length,weak=qs.filter(q=>hist(q.id).needs).length,right=qs.filter(q=>hist(q.id).last==="right").length;return `<div class="p-stats"><div><strong>${qs.length}</strong><small>سؤال</small></div><div><strong>${seen}</strong><small>اتصححوا من غير مساعدة</small></div><div><strong>${right}</strong><small>صح آخر مرة</small></div><div><strong>${weak}</strong><small>محتاجين مراجعة</small></div></div>`}
  function warn(){return warning?`<p role="alert" class="bad">${esc(warning)}</p>`:""}
  function page(sid="all",view=""){if(!bySubject[sid])sid="all";if(view==="run"&&db.active)return runPage();if(view==="history")return historyPage(sid);if(view==="mistakes")return mistakesPage(sid);let pool=subset(sid,"all"),fin=pool.filter(q=>q.source!=="midterm"),old=pool.length-fin.length,active=db.active&&!db.active.finished;
  let s=bySubject[sid], choices=subjects.map(x=>`<option value="${esc(x.id)}"${sid===x.id?" selected":""}>${esc(x.title)}</option>`).join("");
@@ -149,7 +150,7 @@ function init(ctx){
     return button(badge+choice(q,q.choices[i]),"answer",'data-i="'+i+'" aria-pressed="'+selected+'" '+(locked?"disabled":""),(selected?"p-selected ":"")+(locked&&correct?"correct":locked&&selected?"wrong":""));
    }).join("")+'</div>'+(!instant(r)&&r.answers[q.id]!==undefined?'<small class="bp-wait" role="status">اختيارك اتحفظ. التصحيح متأجل لحد التسليم. لو حابة تعرفي دلوقتي، دوسي «صححي دلوقتي» فوق.</small>':"");
   }
-  return `<label for="p-written">اكتبي اللي وصلتي له أو اختاري «حليت على ورقة». ${instant(r)?"بعد فتح النموذج هتراجعي إجابتك بنفسك.":""}</label><textarea id="p-written" maxlength="5000" ${locked?"readonly":""} placeholder="إجابتك هنا...">${esc(r.answers[q.id]||"")}</textarea>${locked?"":`<div class="sp-onpaper">${button(r.answers[q.id]==="حل على ورقة"?"✓ الحل على ورقة":"حليت على ورقة","on-paper")}${instant(r)?button("شوفي نموذج الإجابة","reveal-written"):""}</div>`}`;
+  return `<label for="p-written">اكتبي اللي وصلتي له أو اختاري «حليت على ورقة». ${instant(r)?"بعد فتح النموذج هتراجعي إجابتك بنفسك.":""}</label><textarea id="p-written" maxlength="5000" ${locked?"readonly":""} placeholder="إجابتك هنا...">${esc(r.answers[q.id]||"")}</textarea><small class="meta" id="p-save-status" role="status">${esc(warning||(filled(r,q.id)?"إجابتك محفوظة على الجهاز ده.":""))}</small>${locked?"":`<div class="sp-onpaper">${button(r.answers[q.id]==="حل على ورقة"?"✓ الحل على ورقة":"حليت على ورقة","on-paper")}${instant(r)?button("شوفي نموذج الإجابة","reveal-written"):""}</div>`}`;
  }
  function modelText(q,why){
   if(q.kind==="revision"&&q.type==="written")return '<ol class="sv-work">'+q.keys.map(x=>"<li>"+rich(x)+"</li>").join("")+"</ol>";
@@ -170,12 +171,23 @@ function init(ctx){
  function questionHTML(q){
   return BondqSteps.isJS(q)?BondqSteps.question(q):"<h2>"+rich(q.q)+"</h2>"+BondqSeason.extra(q);
  }
- function runPage(){let r=db.active;if(!r)return page();if(r.finished)return resultPage(r);let q=byQ.get(r.ids[r.i]),done=Object.values(r.answers).filter(x=>x!==undefined&&String(x).trim()!=="").length,show=revealed(q,r);
- return `<a class="crumb" href="${route(r.sid)}">التدريب ←</a><div class="card p-run-head"><div class="spread"><div><span class="eyebrow">${esc(r.label)}</span><h2>سؤال ${r.i+1} من ${r.ids.length}</h2></div><span class="chip">${r.end?Math.round((r.end-r.start)/60000)+" د · تسليم تلقائي":"على مهلك"}</span></div><progress value="${done}" max="${r.ids.length}"></progress><small class="meta">اتجاوب ${done} من ${r.ids.length}</small>${modeControl(r)}</div>
- <article class="card p-question section"><div class="spread"><span class="chip">${esc(subjectName(q.sid))}</span><small>${esc(source(q))} · ${esc(titleOf(q))}</small></div>${questionHTML(q)}${answer(q,r)}${show?explanation(q,undefined,false,true):""}<div class="row p-actions">${helpBtn(q.id)}${r.assisted[q.id]?"<span class='meta'>اتفتح شرح مساعد</span>":""}</div>${show&&!obj(q)&&!r.assisted[q.id]&&r.graded[q.id]===undefined?`<div class="row">${button("إجابتي مكتملة","grade",`data-v="1"`)}${button("لسه محتاجة أراجع","grade",`data-v="0"`)}</div>`:""}<div class="p-help-slot"></div></article>
- <div class="p-navigation"><div class="row">${button("السابق","prev",r.i===0?"disabled":"")}${r.i<r.ids.length-1?button("التالي","next","","primary"):button("إنهاء وتصحيح","finish","","primary")}</div><div class="p-dots">${r.ids.map((id,i)=>button(String(i+1),"jump",`data-i="${i}" aria-label="سؤال ${i+1}"`,(i===r.i?"p-current ":"")+(revealed(byQ.get(id),r)&&obj(byQ.get(id))?(r.answers[id]===byQ.get(id).answer?"p-done":"bp-missed"):r.answers[id]!==undefined&&r.answers[id]!==""?"bp-ticked":""))).join("")}</div>${button("تسليم المحاولة","finish")}</div>${warn()}`;
+ const filled=(r,id)=>r.answers[id]!=null&&String(r.answers[id]).trim()!=="";
+ function liveCount(r){
+  const answered=r.ids.filter(id=>filled(r,id)).length;
+  const bar=document.querySelector(".p-run-head progress"),counter=document.getElementById("p-total-done"),feedback=document.getElementById("p-save-status");
+  if(bar)bar.value=answered;
+  if(counter)counter.textContent="اتجاوب "+answered+" من "+r.ids.length;
+  const chip=document.querySelector('.p-dots [data-i="'+r.i+'"]');
+  chip?.classList.toggle("bp-ticked",filled(r,r.ids[r.i]));
+  const msg=warning||(filled(r,r.ids[r.i])?"إجابتك محفوظة على الجهاز ده.":"لسه مفيش إجابة مكتوبة.");
+  if(feedback&&feedback.textContent!==msg)feedback.textContent=msg;
  }
- function resultPage(r){const rec=db.runs.find(x=>x.id===r.id);let statuses=r.ids.map(id=>resultStatus(byQ.get(id),r));let right=statuses.filter(x=>x==="right").length,help=statuses.filter(x=>x==="help").length,pending=statuses.filter(x=>x==="pending").length,skip=statuses.filter(x=>x==="skip").length;return `<a class="crumb" href="${route(r.sid)}">التدريب ←</a><div class="p-hero"><h1>خلصتي ${r.mode==="exam"?"الامتحان":"الحل"}</h1><p>الدرجة هي عدد الإجابات الصح من إجمالي الأسئلة. المساعدة والمتروك مش بيزوّدوا الدرجة. افتحي أي سؤال لمراجعة السبب، وقارني المقالي بنقط التصحيح.</p><div class="p-stats"><div><strong>${right}/${r.ids.length}</strong><small>صح من غير مساعدة</small></div><div><strong>${help}</strong><small>بمساعدة</small></div><div><strong>${pending}</strong><small>مقالي محتاج تصحيح</small></div><div><strong>${skip}</strong><small>متساب</small></div></div></div><div class="row section">${button("راجعي الغلط والمتروك","retry","","primary")}<a class="button" href="${route(r.sid,"history")}">النتايج السابقة</a><a class="button" href="${route(r.sid)}">نموذج تاني</a></div>${BondqSprint.takeaway(r,byQ,statuses)}${r.ids.map((id,i)=>{let q=byQ.get(id),st=resultStatus(q,r),label={right:"صح",wrong:"محتاج مراجعة",help:"بمساعدة",skip:"متساب",pending:"صححي إجابتك"}[st];return `<details class="p-result" ${st==="pending"||st==="wrong"||st==="help"?"open":""}><summary>${i+1}. ${BondqSteps.isJS(q)?BondqSteps.inline(q.q):esc(q.q)} <span class="chip">${label}</span></summary><p><b>إجابتك:</b> ${choice(q,obj(q)?q.choices[r.answers[id]]??"متساب":r.answers[id]||"متساب")}</p>${explanation(q)}${!obj(q)&&st==="pending"?`<div class="row">${button("صح","result-grade",`data-q="${id}" data-v="1"`)}${button("غلط / ناقصة","result-grade",`data-q="${id}" data-v="0"`)}</div>`:""}<div class="p-help-slot"></div></details>`}).join("")}${warn()}`;}
+ function runPage(){let r=db.active;if(!r)return page();if(r.finished)return resultPage(r);let q=byQ.get(r.ids[r.i]),done=r.ids.filter(id=>filled(r,id)).length,show=revealed(q,r);
+ return `<a class="crumb" href="${route(r.sid)}">التدريب ←</a><div class="card p-run-head"><div class="spread"><div><span class="eyebrow">${esc(r.label)}</span><h2>سؤال ${r.i+1} من ${r.ids.length}</h2></div><span class="chip">${r.end?Math.round((r.end-r.start)/60000)+" د · تسليم تلقائي":"على مهلك"}</span></div><progress value="${done}" max="${r.ids.length}"></progress><small id="p-total-done" class="meta">اتجاوب ${done} من ${r.ids.length}</small>${modeControl(r)}</div>
+ <article class="card p-question section"><div class="spread"><span class="chip">${esc(subjectName(q.sid))}</span><small>${esc(source(q))} · ${esc(titleOf(q))}</small></div>${questionHTML(q)}${answer(q,r)}${show?explanation(q,undefined,false,true):""}<div class="row p-actions">${helpBtn(q.id)}${r.assisted[q.id]?"<span class='meta'>اتفتح شرح مساعد</span>":""}</div>${show&&!obj(q)&&!r.assisted[q.id]&&r.graded[q.id]===undefined?`<div class="row">${button("إجابتي مكتملة","grade",`data-v="1"`)}${button("لسه محتاجة أراجع","grade",`data-v="0"`)}</div>`:""}<div class="p-help-slot"></div></article>
+ <div class="p-navigation"><div class="row">${button("السابق","prev",r.i===0?"disabled":"")}${r.i<r.ids.length-1?button("التالي","next","","primary"):button("إنهاء وتصحيح","finish","","primary")}</div><div class="p-dots">${r.ids.map((id,i)=>button(String(i+1),"jump",`data-i="${i}" aria-label="سؤال ${i+1}"`,(i===r.i?"p-current ":"")+(revealed(byQ.get(id),r)&&obj(byQ.get(id))?(r.answers[id]===byQ.get(id).answer?"p-done":"bp-missed"):filled(r,id)?"bp-ticked":""))).join("")}</div>${button("تسليم المحاولة","finish")}</div>${warn()}`;
+ }
+ function resultPage(r){const rec=db.runs.find(x=>x.id===r.id);let statuses=r.ids.map(id=>resultStatus(byQ.get(id),r));let right=statuses.filter(x=>x==="right").length,help=statuses.filter(x=>x==="help").length,pending=statuses.filter(x=>x==="pending").length,skip=statuses.filter(x=>x==="skip").length;return `<a class="crumb" href="${route(r.sid)}">التدريب ←</a><div class="p-hero"><h1>خلصتي ${r.mode==="exam"?"الامتحان":"الحل"}</h1>${pending?`<b class="rp-pending">درجة مؤقتة · باقي ${pending} للتصحيح الذاتي</b>`:""}<p>الدرجة هي عدد الإجابات الصح من إجمالي الأسئلة. المساعدة والمتروك مش بيزوّدوا الدرجة. افتحي أي سؤال لمراجعة السبب، وقارني المقالي بنقط التصحيح.</p><div class="p-stats"><div><strong>${right}/${r.ids.length}</strong><small>صح من غير مساعدة</small></div><div><strong>${help}</strong><small>بمساعدة</small></div><div><strong>${pending}</strong><small>مقالي محتاج تصحيح</small></div><div><strong>${skip}</strong><small>متساب</small></div></div></div><div class="row section">${pending?'':statuses.some(x=>x!=="right")?button("راجعي الغلط والمتروك","retry","","primary"):""}<a class="button" href="${route(r.sid,"history")}">النتايج السابقة</a><a class="button" href="${route(r.sid)}">نموذج تاني</a></div>${pending?"":BondqSprint.takeaway(r,byQ,statuses)}${r.ids.map((id,i)=>{let q=byQ.get(id),st=resultStatus(q,r),label={right:"صح",wrong:"محتاج مراجعة",help:"بمساعدة",skip:"متساب",pending:"صححي إجابتك"}[st];return `<details class="p-result" ${st==="pending"||st==="wrong"||st==="help"?"open":""}><summary>${i+1}. ${BondqSteps.isJS(q)?BondqSteps.inline(q.q):esc(q.q)} <span class="chip">${label}</span></summary><p><b>إجابتك:</b> ${choice(q,obj(q)?q.choices[r.answers[id]]??"متساب":r.answers[id]||"متساب")}</p>${explanation(q)}${!obj(q)&&st==="pending"?`<div class="row">${button("صح","result-grade",`data-q="${id}" data-v="1"`)}${button("غلط / ناقصة","result-grade",`data-q="${id}" data-v="0"`)}</div>`:""}<div class="p-help-slot"></div></details>`}).join("")}${warn()}`;}
  function mistakesPage(sid){let qs=subset(sid,"all").filter(q=>hist(q.id).needs).sort((a,b)=>(hist(b.id).at||0)-(hist(a.id).at||0));return `<a class="crumb" href="${route(sid)}">التدريب ←</a><h1>دفتر الغلطات</h1><p>هنا الغلطات والأسئلة المتروكة واللي احتجتي فيها مساعدة. السؤال يخرج لما تحلّيه صح لوحدك.</p>${qs.length?button("حلي لحد 30 سؤال تاني","mistakes-start",`data-sid="${sid}"`,"primary"):"<div class='card'>لسه مفيش غلطات مسجلة. أول ما تحلي هتلاقيها هنا.</div>"}${qs.map(q=>`<details><summary>${rich(q.q)}</summary>${BondqSeason.grid(q)}${explanation(q)}<div class="p-help-slot"></div>${byUnit[q.unit]?`<a href="${lessonPath(q.sid,"u/"+q.unit)}">الدرس</a>`:""}</details>`).join("")}`;}
  // Archived runs can contain thousands of prompts. Build a lesson only when its question is opened.
  document.addEventListener("toggle",e=>{
@@ -189,9 +201,9 @@ function init(ctx){
  },true);
  function historyPage(sid){
   const rows=db.runs.filter(r=>sid==="all"||r.sid===sid);
-  return `<a class="crumb" href="${route(sid)}">التدريب ←</a><h1>نتايجك</h1>
+  return `<a class="crumb" href="${route(sid)}">التدريب ←</a><h1>نتايجك</h1><a href="#/progress">شوفي ملخص تقدمك ←</a>
   <p class="meta">بنحتفظ بتفاصيل آخر 6 محاولات جديدة لكل مادة، وأول 800 حرف من كل إجابة مكتوبة. الدرجة بتفضل في السجل بعد كده.</p>
-  ${rows.length?rows.map(r=>`<div class="card section"><div class="spread"><b>${esc(r.label)}</b><span class="chip">${r.right}/${r.total}</span></div><p class="meta">${esc(subjectName(r.sid))} · ${new Date(r.ended).toLocaleString("ar-EG-u-nu-latn",{timeZone:"Africa/Cairo"})}</p>
+  ${rows.length?rows.map(r=>`<div class="card section"><div class="spread"><b>${esc(r.label)}</b><span class="chip">${r.pending?"مؤقتة · ":""}${r.right}/${r.total}</span></div><p class="meta">${esc(subjectName(r.sid))} · ${new Date(r.ended).toLocaleString("ar-EG-u-nu-latn",{timeZone:"Africa/Cairo"})}</p>
    <p class="meta">${r.wrong} غلط · ${r.skip} متساب · ${r.help} بمساعدة · ${r.pending} محتاج تصحيح</p>
    ${db.active?.id===r.id?`<a class="button" href="${route(r.sid,"run")}">راجعي المحاولة</a>`:r.detail?.length?`<details class="p-old"><summary>راجعي إجاباتك والتصحيح</summary>${r.detail.map(([id,val,st],i)=>{
     const q=byQ.get(id);if(!q)return "";
@@ -275,8 +287,10 @@ function init(ctx){
    slot.setAttribute("tabindex","-1");slot.focus({preventScroll:true});slot.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
  }
  function guideNext(){
-   const st=readState(),done=db.guide.done,active=db.active;
-   if(active&&!active.finished)return {kind:"resume",title:"كملي من آخر سؤال",desc:"محاولتك محفوظة.",href:route(active.sid,"run")};
+   const st=readState(),active=db.active;
+   const tl=BondqSeason.timeline(st);
+   if(tl.phase==="ready"||tl.phase==="inside")return BondqSeason.next(st,db);
+   if(active&&!active.finished)return {kind:"resume",title:"كملي من آخر سؤال",desc:subjectName(active.sid)+" · اتحفظ "+active.ids.filter(id=>filled(active,id)).length+" من "+active.ids.length+". لو عايزة تبدئي تدريب تاني، سلّمي المحاولة دي الأول.",href:route(active.sid,"run")};
    if(active?.finished&&active.ids.some(id=>resultStatus(byQ.get(id),active)==="pending"))return {kind:"review",title:"راجعي إجابة المقالي",desc:"قارني حلك بنقط التصحيح عشان الدرجة تكتمل.",href:route(active.sid,"run")};
    return BondqSprint.next(st,db);
  }
@@ -378,7 +392,11 @@ function init(ctx){
  else if(act==="grade"&&q&&!obj(q)&&instant(r)&&!r.assisted[q.id]&&String(r.answers[q.id]||"").trim()&&(r.shown?.[q.id]||r.reveal===q.id)){
    if(r.graded[q.id]===undefined){r.graded[q.id]=b.dataset.v==="1";recordOnce(q,r);save();}render();
  }
- else if(act==="result-grade"&&r?.finished&&r.ids.includes(b.dataset.q)){let id=b.dataset.q;if(resultStatus(byQ.get(id),r)!=="pending"){toast("السؤال اتصحح بالفعل.");return}r.graded[id]=b.dataset.v==="1";recordOnce(byQ.get(id),r);saveResult();render();}
+ else if(act==="result-grade"&&r?.finished&&r.ids.includes(b.dataset.q)){let id=b.dataset.q;if(resultStatus(byQ.get(id),r)!=="pending"){toast("السؤال اتصحح بالفعل.");return}r.graded[id]=b.dataset.v==="1";recordOnce(byQ.get(id),r);saveResult();render();
+  const following=r.ids.slice(r.ids.indexOf(id)+1).concat(r.ids).find(x=>resultStatus(byQ.get(x),r)==="pending");
+  const el=following?document.querySelector('[data-p="result-grade"][data-q="'+following+'"]')?.closest("details"):document.querySelector(".p-hero");
+  if(el){if(following)el.open=true;el.setAttribute("tabindex","-1");el.focus({preventScroll:true});el.scrollIntoView({block:"start"});}
+ }
  else if(act==="next"&&r)navigate(r.i+1);else if(act==="prev"&&r)navigate(r.i-1);else if(act==="jump")navigate(Number(b.dataset.i));
  else if(act==="finish"&&r&&!r.finished){if(confirm("تسلمي المحاولة دلوقتي؟ الأسئلة المتسابة هتظهر في المراجعة."))finish();}
  else if(act==="retry"&&r?.finished){let ids=r.ids.filter(id=>resultStatus(byQ.get(id),r)!=="right");if(ids.length)newRun(r.sid,"study",ids.map(id=>byQ.get(id)),"إعادة الغلطات",0,"");else toast("المحاولة كلها صح.");}
@@ -397,7 +415,7 @@ else if(act==="rest")startClock("rest",Number(b.dataset.min));else if(act==="sto
  else if(act==="guide")showGuide();else if(act==="guide-go"){document.querySelector(".p-tour-overlay")?.remove();goGuide();}else if(act==="tour")tour();else if(act==="tour-close"||act==="tour-go"){document.querySelector(".p-tour-overlay")?.remove();if(act==="tour-go")location.hash=route();}
  }
  document.addEventListener("click",click);document.addEventListener("change",e=>{if(["p-sub","p-source"].includes(e.target.id))updateUnitSelect();});
- document.addEventListener("input",e=>{if(e.target.id==="p-written"&&!expire()&&current()&&!obj(current())&&!e.target.readOnly){db.active.answers[current().id]=e.target.value.slice(0,5000);save();}});
+ document.addEventListener("input",e=>{if(e.target.id==="p-written"&&!expire()&&current()&&!obj(current())&&!e.target.readOnly){const r=db.active;r.answers[current().id]=e.target.value.slice(0,5000);save();if(db.active===r)liveCount(r);}});
  document.addEventListener("submit",e=>{if(e.target.id==="p-config")e.preventDefault()});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelector(".p-tour-overlay")?.remove()});
  const el=document.createElement("aside");el.id="p-clock";el.className="p-clock";el.setAttribute("aria-label","استراحة اختيارية");document.querySelector("header.top").after(el);refreshClock();setInterval(clockTick,1000);setTimeout(checkTime,0);document.addEventListener("visibilitychange",checkTime);window.addEventListener("pageshow",checkTime);window.addEventListener("hashchange",()=>{document.querySelector(".p-tour-overlay")?.remove();refreshClock();});

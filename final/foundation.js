@@ -37,7 +37,7 @@ let state={js:{i:0,done:[],attempt:{}},stats:{i:0,done:[],attempt:{}}};
 let cachedState=null;function restore(){try{cachedState=localStorage.getItem(KEY);const v=JSON.parse(cachedState||"null");for(const k of ["js","stats"]){const x=v?.[k];if(!x)continue;state[k]={i:Number.isInteger(x.i)?Math.max(0,Math.min(courses[k].length-1,x.i)):0,done:Array.isArray(x.done)?[...new Set(x.done.filter(n=>Number.isInteger(n)&&n>=0&&n<courses[k].length))]:[],attempt:x.attempt&&typeof x.attempt==="object"?Object.fromEntries(Object.entries(x.attempt).filter(([i,a])=>Number.isInteger(Number(i))&&Number(i)>=0&&Number(i)<courses[k].length&&a&&typeof a==="object").map(([i,a])=>[i,{check:a.check===1?1:0,help:Math.min(3,Math.max(0,Number.isInteger(a.help)?a.help:0)),answered:a.answered===true,correct:a.correct===true,selected:[0,1,2].includes(a.selected)?a.selected:undefined}])):{}};}}catch{}}
 function save(){try{if(localStorage.getItem(KEY)!==cachedState){restore();refresh();return}const text=JSON.stringify(state);localStorage.setItem(KEY,text);cachedState=text;}catch{const note=document.getElementById("notice");if(note){note.hidden=false;note.textContent="التأسيس مش بيتحفظ على الجهاز. نزّلي نسخة من الإعدادات قبل ما تقفلي."}}}
 restore();
-function refresh(){if(location.hash.startsWith("#/foundation/")||location.hash==="#/lab")render();}
+function refresh(){if(location.hash.startsWith("#/foundation/")||location.hash==="#/lab"||location.hash==="#/progress")render();}
 window.addEventListener("storage",e=>{if(e.key===KEY&&localStorage.getItem(KEY)!==cachedState){restore();refresh();}});
 const title=k=>k==="js"?"البرمجة من أول سطر":"الإحصاء من أول فكرة";
 const subject=k=>k==="js"?"eb":"stats";

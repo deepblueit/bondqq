@@ -34,17 +34,20 @@ function poolFor(sid){
 }
 function level(sid,db=dbNow(),st=state){
  const pool=poolFor(sid),s=bySubject[sid],h=q=>db.history[q.id];
- const recent=pool.filter(q=>h(q)?.tries).sort((a,b)=>h(b).at-h(a).at).slice(0,20);
+ // A blank or assisted answer belongs in review, never in the independent accuracy denominator.
+ const independent=q=>h(q)?.tries>0&&["right","wrong"].includes(h(q).last);
+ const judged=pool.filter(independent).sort((a,b)=>(h(b).at||0)-(h(a).at||0)||(h(b).order||0)-(h(a).order||0));
+ const recent=judged.slice(0,20);
  const right=recent.filter(q=>h(q).last==="right").length,answered=recent.length;
  const weak=pool.filter(q=>h(q)?.needs),done=s.units.filter(u=>st.done[u.id]).length;
  const focus=weak.slice().sort((a,b)=>(h(b).at||0)-(h(a).at||0))[0];
  const accuracy=answered?Math.round(right*100/answered):0;
- const tried=roots.filter(q=>q.sid===sid&&h(q)?.tries).length;
+ const tried=judged.filter(q=>q.source==="handout").length;
  const gaps=s.units.filter(u=>st.quiz?.[u.id]===0);
  const ok=answered>=8&&accuracy>=75&&weak.length<=Math.max(3,answered*.25);
- return {weak,right,answered,done,tried,accuracy,ok,focus,gaps,
-  evidence:answered?"آخر "+answered+" سؤال مختلف في الفاينل، جاوبتي "+right+" صح لوحدك ("+accuracy+"٪).":"لسه مفيش إجابات مسجلة في تدريب الفاينل للمادة دي على الجهاز ده.",
-  todo:ok?"نتيجتك تسمح بتجربة نموذج كامل. سيبي التصحيح لآخر المحاولة وراجعي أي نقطة وقفت معاكي.":answered<8?"نبدأ بجولة قصيرة عشان نحدد النقط اللي محتاجة تركيز.":weak.length?"راجعي الغلط والمتروك الأول، وبعدها هنبدل صيغة السؤال عشان تجربي الفكرة من جديد.":"جربي مجموعة تانية من غير مساعدة قبل النموذج الكامل."};
+ return {weak,right,answered,done,tried,accuracy,ok,focus,gaps,judged,
+  evidence:answered===1?(right?"جاوبتي سؤال واحد صح من غير مساعدة.":"جاوبتي سؤال واحد ومحتاج مراجعة."):answered?"من آخر "+answered+" سؤال حليتيهم لوحدك واتصححوا، "+right+" صح ("+accuracy+"٪).":weak.length?"لسه مفيش إجابات مصححة من غير مساعدة. المتروك واللي بمساعدة موجودين في المراجعة.":"لسه مفيش إجابات مصححة في تدريب الفاينل للمادة دي على الجهاز ده.",
+  todo:ok?"جربي نموذج كامل. سيبي التصحيح للآخر وراجعي أي نقطة وقفت معاكي.":weak.length?"ارجعي للغلط والمتروك الأول، وبعدها جربي نفس الفكرة بصيغة تانية.":answered<8?"نبدأ بجولة قصيرة عشان نحدد النقط اللي محتاجة تركيز.":"جربي مجموعة تانية من غير مساعدة قبل النموذج الكامل."};
 }
 function queue(tl,st=state){
  return tl.rows.filter(r=>!r.passed).flatMap(r=>{
@@ -61,7 +64,7 @@ function chooseTask(sid,l,tl){
 function next(st,db){
  const tl=timeline(st),row=tl.next,sid=row?.sid;
  if(!row)return {kind:"finals",title:"خلصت مواعيد الجدول",desc:"تقدري تفتحي أي مادة وتراجعي محاولاتك.",href:"#/practice/all/history"};
- if(tl.phase==="inside")return {kind:"pause",title:"دلوقتي وقت لجنة "+short[sid],desc:"سيبي الموبايل خارج اللجنة. بعد الساعة ٥ هننقل التركيز للمادة التالية.",href:"#/plan"};
+ if(tl.phase==="inside")return {kind:"pause",title:"دلوقتي وقت لجنة "+short[sid],desc:"سيبي الموبايل خارج اللجنة. بعد الساعة ٥ هنحدّث الخطة.",href:"#/plan"};
  if(tl.phase==="ready")return {kind:"pause",title:"وقت تجهيز اللجنة",desc:"راجعي الكارنيه والأدوات وموعد الوصول. خلي الموبايل بره اللجنة.",href:"#/plan"};
  if(tl.phase==="read"){
   const remaining=queue(tl,st),u=remaining[0];
@@ -101,7 +104,7 @@ function mix(pool,number,sid,pick,size,wn){
  return [...questions.filter(q=>!written(q)),...questions.filter(written)];
 }
 function drill(allQs,db,pick,task,sid){
- const base=allQs.filter(q=>q.sid===sid),prior=base.filter(q=>db.history[q.id]?.needs);
+ const base=allQs.filter(q=>q.sid===sid),prior=base.filter(q=>q.source!=="midterm"&&db.history[q.id]?.needs);
  const sheet=base.filter(q=>q.kind==="revision"),bank=sheet.length?sheet:base.filter(q=>["final","intensive"].includes(q.source));
  const salt=Date.now()+"-"+db.runs.length,history=q=>db.history[q.id];
  const used=new Set(),out=[];
@@ -147,7 +150,7 @@ function peer(q,stage){
  if(q!==x)return x;
  return all.find(p=>p.source==="twin"&&p.sid===q.sid&&p.unit===q.unit&&p!==q)||x;
 }
-const statusFor=(q,db)=>!db.history[q.id]?"":db.history[q.id].needs?"مراجعة":db.history[q.id].last==="right"?"صح":"";
+const statusFor=(q,db)=>({right:"صح",wrong:"راجعيها",skip:"متساب",help:"بمساعدة"})[db.history[q.id]?.last]||"";
 const href=(p,l,primary=false)=>`<a class="button${primary?" primary":""}" href="#/${p}">${l}</a>`;
 function heroClock(v,total,label,foot){
  const progress= Math.min(100,Math.round(100*v/Math.max(1,total)));
@@ -161,16 +164,38 @@ function home(){
  const reading=tl.phase==="read"&&left.length,waiting=tl.phase==="inside"||tl.phase==="ready",sid=row?.sid;
  const resume=n.kind==="resume"||n.kind==="review";
  const h=resume?n.title:reading?"نكمل الشرح يا بندق":!sid?"خلصت مواعيد الامتحانات":waiting?n.title:"دور الحل يا بندق";
- const tagline=reading?"قبل ظهر الأحد ٢٠ ديسمبر":!sid?"سجل المراجعة":waiting?"يوم الامتحان":tl.phase==="short"?"مراجعة قبل اللجنة":"مرحلة النماذج والتدريبات";
- const line=reading?"باقي "+left.length+" درس من "+units.length+". هنمشي بترتيب الامتحانات ونبدأ باللي ناقصك.":sid&&!waiting?level(sid,db).evidence:"";
+ const tagline=resume?bySubject[db.active.sid]?.title||"محاولتك الأخيرة":reading?"قبل ظهر الأحد ٢٠ ديسمبر":!sid?"سجل المراجعة":waiting?"يوم الامتحان":tl.phase==="short"?"مراجعة قبل اللجنة":"مرحلة النماذج والتدريبات";
+ const line=resume?"":reading?"باقي "+left.length+" درس من "+units.length+". هنمشي بترتيب الامتحانات ونبدأ باللي ناقصك.":sid&&!waiting?level(sid,db).evidence:"";
+ const ring=()=>{
+  if(n.kind==="resume"){
+   const a=db.active,v=a.ids.filter(id=>a.answers[id]!=null&&String(a.answers[id]).trim()!=="").length;
+   return heroClock(v,a.ids.length,v+" / "+a.ids.length,"اتجاوبوا");
+  }
+  if(n.kind==="review"){
+   const m=db.runs.find(x=>x.id===db.active.id)?.pending||0;
+   return heroClock(db.active.ids.length-m,db.active.ids.length,m,"للتصحيح");
+  }
+  if(reading)return heroClock(done,units.length,done+" / "+units.length,"دروس خلصت");
+  if(waiting)return heroClock(1,1,"٣ – ٥","العصر");
+  if(!sid)return heroClock(6,6,"٦ / ٦","مواد");
+  if(n.task==="power"||n.task==="last"){
+   const minutes=n.task==="power"?(sid==="stats"?30:18):(sid==="stats"?9:6);
+   return heroClock(minutes,minutes,minutes,"دقيقة للحل");
+  }
+  if(n.task==="fix"){
+   const m=level(sid,db).weak.length;
+   return heroClock(1,1,m,"للمراجعة");
+  }
+  return heroClock(105,120,"١٠٥","دقيقة للنموذج");
+ };
  const hero=`<section class="sv-stage"><div class="sv-main"><div class="sv-kicker"><i></i>${tagline}</div><h1>${h}</h1><p>${resume?"":E(n.title===h?"":n.title)}${!resume&&n.title!==h&&line?" · ":""}${line}</p>
- <p class="sv-info">${E(n.desc)}</p><div class="sv-btns"><button data-sv-route class="sv-cta">${resume?"كملي محاولتك":waiting?"تفاصيل اللجنة":!sid?"شوفي نتايجك":"أوريكي تبدأي منين؟"} <span aria-hidden="true">←</span></button>${row?`<a href="#/sheets/${sid}">${sid==="eb"?"بنك الأعمال": "أسئلة "+short[sid]}</a>`:""}</div></div>
- ${reading?heroClock(done,units.length,done+" / "+units.length,"دروس خلصت"):waiting?heroClock(1,1,"٣ – ٥","العصر"):!sid?heroClock(6,6,"٦ / ٦","مواد"):heroClock(105,120,"١٠٥","دقيقة للنموذج")}</section>`;
- return hero+`<section class="sv-board card"><div class="spread"><strong>${row?fmt(row.d)+" · "+bySubject[sid].title:"جدول الامتحانات"}</strong><a href="#/plan">الجدول والخطة ←</a></div>${times(tl)}<div class="sv-inline">${href("sheets","كل الملازم") }${href("finals","نماذج الفاينل") }${href("practice/all/mistakes","دفتر الغلطات")}</div></section>`;
+ <p class="sv-info">${E(n.desc)}</p><div class="sv-btns"><button data-sv-route class="sv-cta">${n.kind==="review"?"كملي التصحيح":resume?"كملي محاولتك":waiting?"تفاصيل اللجنة":!sid?"شوفي نتايجك":"أوريكي تبدأي منين؟"} <span aria-hidden="true">←</span></button>${row?`<a href="#/sheets/${sid}">${sid==="eb"?"بنك الأعمال": "أسئلة "+short[sid]}</a>`:""}</div></div>
+ ${ring()}</section>`;
+ return hero+`<section class="sv-board card"><div class="spread"><strong>${row?fmt(row.d)+" · "+bySubject[sid].title:"جدول الامتحانات"}</strong><a href="#/plan">الجدول والخطة ←</a></div>${times(tl)}<div class="sv-inline">${href("sheets","كل الملازم") }${href("finals","نماذج الفاينل") }${href("practice/all/mistakes","دفتر الغلطات")}${href("progress","تقدمي")}</div></section>`;
 }
 const rules=()=>`<section class="card section sv-rules"><h2>قبل ما تنزلي للجنة</h2><p><b>مكان اللجنة في مبنى المعهد.</b> كل الامتحانات من ٣ إلى ٥ العصر بتوقيت القاهرة. التزمي بتاريخ ووقت كل مادة.</p><ul><li>خدي كارنيه المعهد أو إثبات الشخصية.</li><li>سيبي الموبايل خارج اللجنة. تعليمات المعهد بتنص على إلغاء الامتحان والإحالة لمجلس تأديب عند المخالفة.</li><li>خدي أدوات الكتابة كاملة. تبادل الأدوات ودخول أي متعلقات تخص المادة ممنوع.</li></ul></section>`;
 function info(){
- return `<details class="sv-info-box"><summary>إيه اللي هيتغير الساعة ١٢ ظهر الأحد ٢٠ ديسمبر؟</summary><p>لحد الظهر هنرتب الدروس الباقية من اللي متسجل على الجهاز ده. بعد الظهر هنقفل مرحلة الشرح في الخطة ونبدأ حل على أقرب مادة. أي درس ناقص هيفضل مسجل زي ما هو وتقدري تفتحيه وقت الحاجة.</p><p>بعد ٨ أسئلة مختلفة على الأقل، لو جبتي ٧٥٪ أو أكتر في آخر ٢٠ سؤال وباقي عدد قليل من الغلطات، هنقترح نموذج كامل. لو لسه، هنعالج الغلط ونبدل الصيغة. ده مقياس للتدريب، وكل نموذج متاح ليكي في أي وقت.</p><p>النموذج ١٠٥ دقايق مقابل ١٢٠ في اللجنة عشان تتعودي تسيبي آخر ربع ساعة للمراجعة. الوقت بيكمل حتى لو قفلتي الصفحة، وعند انتهائه بيتسلم المحفوظ تلقائيا أو فور رجوعك. المقالي بتقيّميه بنفسك بعد الحل.</p><p>قبل الامتحان بوقت يكفي للتجهيز، التوجيه بيخفف الحل. الساعة ٥ ننتقل للمادة اللي بعدها. التنبيهات دي بتظهر جوه الموقع لما تفتحيه.</p></details>`;
+ return `<details class="sv-info-box"><summary>إيه اللي هيتغير الساعة ١٢ ظهر الأحد ٢٠ ديسمبر؟</summary><p>لحد الظهر هنرتب الدروس الباقية من اللي متسجل على الجهاز ده. بعد الظهر هنقفل مرحلة الشرح في الخطة ونبدأ حل على أقرب مادة. أي درس ناقص هيفضل مسجل زي ما هو وتقدري تفتحيه وقت الحاجة.</p><p>بعد ٨ أسئلة مختلفة على الأقل، لو جبتي ٧٥٪ أو أكتر في آخر ٢٠ سؤال حليتيها لوحدك واتصححت وباقي عدد قليل للمراجعة، هنقترح نموذج كامل. المتروك والمساعدة مش بيدخلوا في نسبة التدريب، وبيفضلوا محسوبين في إجمالي درجة الامتحان. لو لسه، هنعالج الغلط ونبدل الصيغة. ده مقياس للتدريب، وكل نموذج متاح ليكي في أي وقت.</p><p>النموذج ١٠٥ دقايق مقابل ١٢٠ في اللجنة عشان تتعودي تسيبي آخر ربع ساعة للمراجعة. الوقت بيكمل حتى لو قفلتي الصفحة، وعند انتهائه بيتسلم المحفوظ تلقائيا أو فور رجوعك. المقالي بتقيّميه بنفسك بعد الحل.</p><p>قبل الامتحان بوقت يكفي للتجهيز، التوجيه بيخفف الحل. الساعة ٥ ننتقل للمادة اللي بعدها. التنبيهات دي بتظهر جوه الموقع لما تفتحيه.</p></details>`;
 }
 const caption=(s,tl)=>tl.next===s&&s.inside?"دلوقتي":s.passed?"عدّى موعدها":tl.next===s?"الأقرب":"بعد كده";
 function plan(){
@@ -178,7 +203,7 @@ function plan(){
  const target=Math.min(12,Math.max(1,Math.floor(Math.max(0,minutes-(minutes>480?420:0))*.8/Math.max(left.length,1))));
  const capacity=left.length?Math.ceil(left.length*target/50):0;
  const noteTime=target<5?"الوقت المتاح قصير. ابدئي بالدروس ذات الأولوية وكملي النقط الناقصة مع الأسئلة.":"جربي "+target+" دقيقة للدرس مع سؤال، على نحو "+capacity+" جولات لحد ٥٠ دقيقة لكل جولة. خدي راحة بين الجولات ووقت كفاية للنوم.";
- return `<section class="sv-page"><a class="crumb" href="#/">الرئيسية ←</a><h1>خطة بندق للفاينل</h1><p>الفرقة الرابعة · نظم معلومات الأعمال · من ٣ لـ٥ العصر بتوقيت القاهرة</p>
+ return `<section class="sv-page"><a class="crumb" href="#/">الرئيسية ←</a><h1>خطة بندق للفاينل</h1><a class="rp-to" href="#/progress">تقدمي في المواد الست ←</a><p>الفرقة الرابعة · نظم معلومات الأعمال · من ٣ لـ٥ العصر بتوقيت القاهرة</p>
  ${tl.phase==="read"&&left.length?`<div class="card sv-brief"><h2>لحد ١٢ ظهر الأحد</h2><p>فاضل ${left.length} درس في مسار الشرح. ${noteTime}</p><div class="row">${href("s/"+left[0].sid+"/u/"+left[0].id,"ابدئي بـ"+left[0].title,true)}${href("sheets/"+tl.next.sid,"ادخلي الحل دلوقتي")}</div></div>`:tl.next?advice(tl.next.sid,tl):""}
  ${info()}<h2 class="section">الامتحانات الستة</h2><div class="sv-schedule">${tl.rows.map(r=>{
  const sid=r.sid,s=bySubject[sid],l=level(sid),leftHere=left.filter(u=>u.sid===sid);
@@ -364,8 +389,8 @@ function sheets(id){
  ${[...new Set(list.map(q=>q.part))].map(part=>{
  const group=list.filter(q=>q.part===part),blocks=[];
  for(let i=0;i<group.length;i+=sid==="stats"?3:5){
- const chunk=group.slice(i,i+(sid==="stats"?3:5)),seen=chunk.filter(q=>db.history[q.id]?.tries).length;
- blocks.push(`<details class="sv-group" ${i===0?"open":""}><summary>من ${chunk[0].num} إلى ${chunk.at(-1).num} <small>جرّبتي ${seen} من ${chunk.length}</small></summary>
+ const chunk=group.slice(i,i+(sid==="stats"?3:5)),seen=chunk.filter(q=>["right","wrong"].includes(db.history[q.id]?.last)).length;
+ blocks.push(`<details class="sv-group" ${i===0?"open":""}><summary>من ${chunk[0].num} إلى ${chunk.at(-1).num} <small>اتصحح ${seen} من ${chunk.length} لوحدك</small></summary>
  <div class="sv-inner"><button data-sv-ids="${chunk.map(q=>q.id).join(",")}">حلي المجموعة بالترتيب ←</button>
  ${chunk.map(q=>`<article class="sv-item"><div class="spread"><b>${source(q)}</b><small>${statusFor(q,db)}</small></div><p>${E(q.q)}</p>${grid(q)}<div class="row"><button class="primary" data-sv-ids="${q.id}">حلي السؤال</button><button data-sv-like="${q.id}">تدريب مشابه</button></div></article>`).join("")}</div></details>`);
  }
@@ -375,7 +400,7 @@ function sheets(id){
 function alertText(tl){
  const r=tl.next;if(!r)return "";
  const l=level(r.sid),name=short[r.sid],tag=tl.phase==="read"?"الأحد ٢٠ ديسمبر، ١٢ الظهر · هنبدأ مرحلة الحل":tl.phase==="inside"?"وقت لجنة "+name+" · الموبايل خارج اللجنة":tl.phase==="ready"?"الساعة ٣ لجنة "+name+" · جهزي الكارنيه والأقلام":tl.phase==="short"?"فاضل وقت لمراجعة خفيفة في "+name:tl.soon?"امتحان "+name+" خلال ٢٤ ساعة":"التركيز دلوقتي على "+name;
- const info=tl.phase==="read"?"قبلها كملي الدروس الناقصة بترتيب الامتحانات. بعدها التوجيه هيبقى للأسئلة، والدروس هتفضل متاحة للمراجعة.":tl.phase==="inside"?"بعد الساعة ٥ هنفتح خطة المادة التالية.":tl.phase==="ready"?"مبنى المعهد. سيبي الموبايل وكل ورق المادة خارج اللجنة.":tl.phase==="short"?"سيبي وقت للتجهيز والوصول للمعهد.":(l.ok?"مستواكي مناسب لنموذج فولاذي.":"ابدئي بالتدريبات الفولاذية.")+" "+l.evidence;
+ const info=tl.phase==="read"?"قبلها كملي الدروس الناقصة بترتيب الامتحانات. بعدها التوجيه هيبقى للأسئلة، والدروس هتفضل متاحة للمراجعة.":tl.phase==="inside"?"بعد الساعة ٥ هنحدّث الخطة.":tl.phase==="ready"?"مبنى المعهد. سيبي الموبايل وكل ورق المادة خارج اللجنة.":tl.phase==="short"?"سيبي وقت للتجهيز والوصول للمعهد.":(l.ok?"مستواكي مناسب لنموذج فولاذي.":l.weak.length?"راجعي الغلط والمتروك الأول.":"ابدئي بالتدريبات الفولاذية.")+" "+l.evidence;
  return `<div class="sv-alert-body"><a class="sv-alert-link" href="#/${["inside","ready","read"].includes(tl.phase)?"plan":"sheets/"+r.sid}"><i></i>${tag} <span>←</span></a><details><summary>التفاصيل</summary><div><b>${bySubject[r.sid].title} · ${fmt(r.d)} · من ٣ لـ٥ العصر</b><p>${info}</p><div class="row">${href("plan","الخطة واللجنة")}${href("sheets/"+r.sid,"تدريبات "+name)}</div></div></details></div>`;
 }
 function routeGuide(){
@@ -422,11 +447,11 @@ function mount(seg){
    main().insertAdjacentHTML("afterbegin",`<aside class="sv-remind"><a href="#/sheets/${b}">${b==="eb"?"بنك المادة والتطبيق العملي":"مراجعة الملزمة والتدريبات"} ←</a></aside>`);
   }
  }
- if(a==="practice"&&c==="run"&&run?.finished&&bySubject[run.sid]){
+ if(a==="practice"&&c==="run"&&run?.finished&&(bySubject[run.sid]||run.sid==="all")){
   const n=P.guideNext(),p=main().querySelector(".p-hero");
   const rec=dbNow().runs.find(x=>x.id===run.id);
-  const tip=rec?.pending?"افتحي الأسئلة المقالية المتبقية تحت. علمي على كل نقطة موجودة في حلك وبعدها اختاري صح أو ناقصة.":n.kind==="lesson"?"كملي الدروس المتبقية أو اختاري تدريب تاني من المادة.":n.desc;
-  if(p)p.insertAdjacentHTML("afterend",`<div class="card section sv-brief"><b>${run.expired?"الوقت خلص وسلّمنا الإجابات المحفوظة":run.end?"وقت الحل "+Math.max(1,Math.ceil((run.ended-run.start)/60000))+" من "+Math.round((run.end-run.start)/60000)+" دقيقة":"الخطوة الجاية"}</b><p>${E(tip)}</p><div class="row">${rec?.pending?'<button data-sv-grade class="primary">أول إجابة محتاجة تصحيح</button>':'<button data-sv-route class="primary">خطوتي الجاية ←</button>'}${href("sheets/"+run.sid,"تدريب المادة")}</div></div>`);
+  const tip=rec?.pending?"قارني إجابتك بنقط النموذج. اختاري صح أو ناقصة، وهنروح للسؤال اللي بعده. الدرجة مؤقتة لحد ما تخلصي التصحيح.":n.kind==="lesson"?"كملي الدروس المتبقية أو اختاري تدريب تاني من المادة.":n.desc;
+  if(p)p.insertAdjacentHTML("afterend",`<div class="card section sv-brief"><b>${run.expired?"الوقت خلص وسلّمنا الإجابات المحفوظة":run.end?"وقت الحل "+Math.max(1,Math.ceil((run.ended-run.start)/60000))+" من "+Math.round((run.end-run.start)/60000)+" دقيقة":"الخطوة الجاية"}</b><p>${E(tip)}</p><div class="row">${rec?.pending?'<button data-sv-grade class="primary">أول إجابة محتاجة تصحيح</button>':'<button data-sv-route class="primary">خطوتي الجاية ←</button>'}${run.sid==="all"?href("practice/all","التدريبات"):href("sheets/"+run.sid,"تدريب المادة")}</div></div>`);
  }
 }
 function refresh(){
@@ -434,8 +459,9 @@ function refresh(){
  const tl=timeline();
  if(marker===signal(tl))return;
  const hash=location.hash.slice(2).split("/")[0];
- if(["","plan","sheets","finals"].includes(hash)&&!document.querySelector(".sv-dialog"))render();
- else banner(tl);
+ if(["","plan","sheets","finals","progress"].includes(hash)){
+   document.querySelector(".sv-dialog")?.remove();render();
+ }else banner(tl);
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
 setInterval(refresh,10000);

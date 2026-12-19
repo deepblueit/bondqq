@@ -153,3 +153,27 @@ p.sv-info,.sv-fine{color:#d2eddc;font-size:15px}
 .sv-whole{margin:18px 0;background:var(--paper);border:1px solid var(--line);border-inline-start:5px solid #dd9a43;border-radius:18px;padding:15px 19px}
 .sv-whole p{margin:6px 0 12px}
 
+
+/* Progress shared from this browser only, on request */
+.rp-lead{margin:16px 0;padding:clamp(18px,3.3vw,32px);border-radius:23px;background:linear-gradient(120deg,#206054,#092f35);color:#f6fbf6;overflow-wrap:anywhere}
+.rp-lead h1{font-size:clamp(25px,4vw,38px);margin:0 0 5px;line-height:1.35}
+.rp-lead p{margin:9px 0 0;font-size:15px}.rp-lead a,.rp-lead summary{color:var(--sv-lime);text-decoration:underline;text-underline-offset:4px}
+.rp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0;padding:14px 0;border-block:1px solid #ffffff38;text-align:center}
+.rp-metrics div+div{border-inline-start:1px solid #ffffff33}
+.rp-metrics strong{display:block;font-weight:bold;font-size:clamp(16px,3.1vw,27px);color:var(--sv-lime)}
+.rp-metrics small{display:block;font-size:clamp(12px,1.5vw,15px);padding:0 4px}
+.rp-share{margin:14px 0 0;border:none;border-radius:0;background:transparent;padding:0;color:inherit}
+.rp-share summary{padding:10px 0 4px;cursor:pointer}
+.rp-share textarea{font-size:16px;line-height:1.75;min-height:215px;display:block;width:100%;margin:10px 0;background:var(--paper);color:var(--ink)}
+.rp-share button,.rp-share button.primary{color:#103d39;background:var(--sv-lime);border:1px solid #ffffff55;min-height:44px}
+.rp-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px;margin-top:16px}
+.rp-group .card{display:flex;flex-direction:column;min-width:0}
+.rp-group .card .row{margin-top:auto;padding-top:9px}
+.rp-group h2,.rp-empty h2{font-size:19px;line-height:1.6;margin:0}
+.rp-group .card p{margin-block:4px;font-size:15px}.rp-group progress{margin-block:10px}
+.rp-hit,.rp-to{color:var(--good);font-weight:700}
+.rp-pending{display:block;color:var(--bad);margin:8px 0}
+.p-result[tabindex],.p-help-slot,.p-explain,.p-hero{scroll-margin-block-start:calc(var(--sv-head) + 20px)}
+.sv-live .p-help-slot,.sv-live .p-explain{scroll-margin-block-start:calc(var(--sv-head) + 70px)}
+#p-save-status:empty{display:none}
+
