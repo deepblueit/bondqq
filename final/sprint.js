@@ -3,7 +3,7 @@
 "use strict";
 const dates=Array.from({length:8},(_,i)=>"2026-12-"+(13+i)),goal=dates[5],last=dates[6],mock=dates[7],first="2026-12-21";
 // Fill only from a confirmed timetable. Personal date corrections stay local.
-const published={exam:{},reviews:{}};
+const published={exam:BondqSeason.dates,reviews:{}};
 const order=[
  "stats-1 stats-2 eis-1 eis-2 eis-3 risk-1 risk-2 risk-3",
  "stats-3 iti-1 iti-2 eb-1 eb-2 eis-4 eis-5 eis-6",
@@ -80,26 +80,7 @@ function dayPool(sc){
  question("");return [...qmap.values()].filter(q=>q.source==="final"&&q.type!=="written"&&ids.has(q.unit));
 }
 const dayKey=sc=>"dec:day:"+sc.now+":"+sc.finished.map(u=>u.id).sort().join(",");
-function next(st,db){
- const sc=schedule(st),{now,current:b}=sc;
- if(now<=last){
-  const firstItem=sc.work[0];
-  if(firstItem){
-   const {u,todo}=firstItem;
-   return {kind:"lesson",title:u.title,desc:bySubject[u.sid].title+" · "+(b&&!b.items.length?"سبقْتي الخطة، تقدري تكمّلي دلوقتي.":todo.length?"التأسيس متاح جوّه الدرس لو محتاجاه.":"الدرس "+u.n+" من "+bySubject[u.sid].units.length),href:path(u.sid,"u/"+u.id)};
-  }
-  if(dayPool(sc).length&&!db.guide.done[dayKey(sc)])return {kind:"sprint",task:"day",sid:"all",date:now,title:"خلصتي الدروس الستة والأربعين",desc:"راجعي اللي خلّصتيه النهارده بأسئلة قصيرة، أو ابدئي المحاكاة."};
- }
- const choices=papers(st,db,now),near=choices.filter(s=>examOf(st,s.id));
- const dated=now>=first&&near.length;
- const candidates=dated?near.filter(s=>examOf(st,s.id)===examOf(st,near[0].id)):choices;
- if(!candidates.length)return {kind:"finals",title:"خلصت مواعيد الجدول المسجّلة",desc:"كل النماذج والنتايج متاحة للمراجعة.",href:"#/finals"};
- for(const k of ["A","B"])for(const s of candidates)if(!hasTried(db,s.id,k))
-  return {kind:"sprint",task:k,sid:s.id,title:"نموذج "+(k==="A"?"أ":"ب")+" · "+s.title,desc:(examOf(st,s.id)?fmt(examOf(st,s.id))+" · ":"")+"18 سؤال. هتشوفي التصحيح والسبب بعد كل اختيار."};
- const s=candidates[0],latest=db.runs.find(r=>r.sid===s.id);
- if(weakness(db,s.id)&&latest?.mode==="exam")return {kind:"sprint",task:"weak",sid:s.id,title:"راجعي غلطاتك في "+s.title,desc:"هنبدأ بسؤال على نفس الفكرة لو ليه بديل، وبعدها جرّبي نموذج جديد."};
- return {kind:"sprint",task:"more",sid:s.id,title:"نموذج تاني · "+s.title,desc:"هنختار من نماذج المادة ونقلّل تكرار أسئلة آخر محاولة."};
-}
+function next(st,db){return BondqSeason.next(st,db)}
 // Keep the identities and keys of the 200 existing papers. Choose a different number
 // first, then minimise recent overlap and prefer questions the student hasn't tried.
 function more(all,db,sid,makeExam){
@@ -118,6 +99,8 @@ function more(all,db,sid,makeExam){
  return best;
 }
 function choose(all,db,pick,task,sid,date,st=state){
+ if(["power","write","fix","last","warm"].includes(task)&&bySubject[sid])return BondqSeason.drill(all,db,pick,task,sid);
+ if(task==="weak"&&bySubject[sid])return BondqSeason.drill(all,db,pick,"fix",sid);
  const sc=schedule(st);
  const isSubject=!!bySubject[sid];
  const pool=all.filter(q=>q.sid===sid||sid==="all"),basePool=pool.filter(q=>q.source==="final");
@@ -149,6 +132,7 @@ function choose(all,db,pick,task,sid,date,st=state){
  else if(task==="A"||task==="B"){
   qs=task==="A"?pool.filter(q=>q.source==="intensive"):
     [["mcq",12],["tf",4],["written",2]].flatMap(([t,n])=>pick(basePool.filter(q=>q.type===t&&(t!=="written"||q.kind==="case")),n,"decB-"+sid+"-"+t));
+  qs=BondqSeason.mix(all,"fixed"+task,sid,pick,18,2)||qs;
   if(qs.length!==18)return null;
   label="محاكاة "+(task==="A"?"أ":"ب")+" · "+bySubject[sid].title;mode="exam";key=paperKey(sid,task);
  }else if(task==="warm"){
@@ -191,8 +175,8 @@ function home(){
 }
 function form(){
  return `<h2>مواعيد المواد</h2><form id="settings" class="sp-form">
- <p class="meta">سيبي المواعيد اللي لسه ما نزلتش فاضية. المراجعة الأقرب بتقدّم دروس المادة، والامتحان الأقرب بيقدّم نماذجها. مفيش حد يومي للمذاكرة.</p>
- ${subjects.map(s=>`<fieldset><legend>${E(s.title)}</legend>${["r","e"].map(k=>`<div class="sp-slot"><label for="${k}-${s.id}">${k==="r"?"المراجعة":"الامتحان"}</label><input type="date" id="${k}-${s.id}" ${k==="e"?'min="2026-12-21"':""} value="${E(k==="r"?reviewOf(state,s.id):examOf(state,s.id))}"></div>`).join("")}</fieldset>`).join("")}
+ <p class="meta">مواعيد الامتحانات من جدول المعهد، من ٣ لـ٥ العصر. لو عدلتي يوم هتتغير الأولوية على جهازك. امسحي التاريخ واحفظي للرجوع لليوم الأصلي. تاريخ المراجعة الشخصي للتذكير.</p>
+ ${subjects.map(s=>`<fieldset><legend>${E(s.title)} · المعهد ${fmt(published.exam[s.id])}</legend>${["r","e"].map(k=>`<div class="sp-slot"><label for="${k}-${s.id}">${k==="r"?"المراجعة":"الامتحان"}</label><input type="date" id="${k}-${s.id}" ${k==="e"?'min="2026-12-21"':""} value="${E(k==="r"?reviewOf(state,s.id):examOf(state,s.id))}"></div>`).join("")}</fieldset>`).join("")}
  <div class="row"><button class="primary" type="submit">حفظ المواعيد</button>${jump("plan","الخطة")}</div></form>`;
 }
 function readForm(){
@@ -280,11 +264,11 @@ function card(s,db){
  const act=db.active;
  return `<article class="card sp-sub" style="--subject:${s.color}"><div class="spread"><span class="eyebrow">${count(s)} من ${s.units.length} درس</span>${weak?`<a href="#/practice/${sid}/mistakes" class="chip">${weak} محتاجين مراجعة</a>`:""}</div>
  <h2><a href="#/finals/${sid}">${E(s.title)}</a></h2>${subjectDates(s)?`<p class="sp-good">${subjectDates(s)}</p>`:""}
- <div class="sp-papers">${["A","B"].map(k=>`<div>${btn(k,"نموذج "+(k==="A"?"أ":"ب"),sid,"",k==="A")}<small>${E(paperStatus(db,sid,k)||"18 سؤال")}</small></div>`).join("")}</div>
+ <p class="meta">${E(BondqSeason.note[sid])}</p><a class="button primary" href="#/sheets/${sid}">${sid==="eb"?"التدريبات الإضافية":"الملازم والتدريبات الفولاذية"} ←</a><div class="sp-papers">${["A","B"].map(k=>`<div>${btn(k,"نموذج "+(k==="A"?"أ":"ب"),sid,"",k==="A")}<small>${E(paperStatus(db,sid,k)||"18 سؤال")}</small></div>`).join("")}</div>
  ${act?.finished&&act.sid===sid?`<a href="#/practice/${sid}/run">راجعي آخر محاولة وتصحيح المقالي ←</a>`:""}
  ${sid==="iti"?`<div class="sp-sheet"><b>تدريب على نمط الشيت</b><p>3 أسئلة قصيرة و3 كتابة، منهم جدول ومقارنة بمثالين.</p>${line("sheet","حلّي الـ6 أسئلة")} <a href="#/s/iti/u/iti-1">راجعي الفكرة</a></div>`:""}
  ${cl.length?`<div class="row sp-nav">${cl.some(q=>q.source==="class")?line("class","أسئلة مراجعة المعهد"):""}${cl.some(q=>q.source==="parallel")?line("parallel","تدريب مشابه"):""}</div>`:""}
- <div class="row sp-nav">${btn("more","نموذج تاني من الـ200",sid)}${line("warm","10 أسئلة سريعة") }${weak?line("weak","شبيه لغلطاتي"):""}</div>
+ <div class="row sp-nav">${btn("more","نموذج تاني من الـ200",sid)}${line("warm","10 أسئلة بوقت") }${weak?line("weak","راجعي الغلطات بوقت"):""}</div>
  ${isSat(state,sid)?satButton(s):""}
  <div class="sp-links"><a href="#/practice/${sid}/history">نتايجي</a><a href="#/s/${sid}">الدروس</a><a href="#/s/${sid}/summary">ملخّص المادة</a><a href="#/practice/${sid}">نماذج إضافية</a></div></article>`;
 }
@@ -294,14 +278,13 @@ function resume(db){
  `<div class="card p-resume sp-nav"><b>${E(r.label)}</b> ${jump("practice/"+(bySubject[r.sid]?r.sid:"all")+"/run",r.finished?"كمّلي تصحيح المقالي":"كمّلي من آخر سؤال",true)}</div>`:"";
 }
 function finals(sid){
- const db=dbNow(),s=subjects.find(x=>x.id===sid),current=papers(state,db,today()),list=s?[s]:[...current,...subjects.filter(x=>!current.includes(x))];
- const reviewed=window.BondqPapers.classItems.some(q=>q.source==="class"&&(!s||s.id===q.sid));
- return `<a class="crumb" href="${s?"#/finals":"#/plan"}">${s?"كل المواد":"خطة الأسبوع"} ←</a>
- <section class="hero sp-hero"><div class="eyebrow">تدريب الفاينل · ديسمبر 2026</div><h1>${s?E(s.title):"محاكاة الفاينل"}</h1>
- <p>في أ وب، كل نموذج فيه 12 اختيار من متعدد، و4 صح وغلط، وسؤالين كتابة. أول اختيار بيتحسب وهتشوفي الصح والسبب في ساعتها. في الكتابة قارني إجابتك بالنموذج وعلمي على النقط اللي كتبتيها. تقدري تأجلي التصحيح قبل أول اختيار.</p>
+ const db=dbNow(),s=subjects.find(x=>x.id===sid),tl=BondqSeason.timeline(),list=s?[s]:[...tl.rows].sort((a,b)=>Number(a.passed)-Number(b.passed)).map(x=>bySubject[x.sid]);
+ return `<a class="crumb" href="${s?"#/finals":"#/plan"}">${s?"كل المواد":"الجدول والخطة"} ←</a>
+ <section class="hero sp-hero"><div class="eyebrow">محاكاة الفاينل · ١٠٥ دقايق</div><h1>${s?E(s.title):"النماذج الفولاذية"}</h1>
+ <p>في أ وب ١٨ سؤال لكل نموذج. توزيع الكتابة والاختيارات بيتغير حسب المادة. للنموذج ١٠٥ دقايق والتسليم تلقائي، حتى لو خرجتي الوقت بيكمل. أول اختيار بيتحسب، وتقدري تأجلي التصحيح قبل ما تجاوبي وتراجعي المقالي بعد التسليم.</p>
  <div class="row sp-nav">${jump("practice/all/history","نتايجي") }${jump("practice/all/mistakes","دفتر الغلطات")}</div></section>
- ${resume(db)}${focusBox(db,s)}
- <p class="meta section">نموذج أ بأسئلة إضافية، وب من بنك التدريب. النماذج المرقّمة بتتكوّن من نفس البنك، فممكن بعض الأسئلة تتكرر. ${reviewed?"أسئلة المعهد عليها اسم المراجعة.":"أسئلة مراجعة المعهد لسه ما وصلتش."} خدي وقتك، التسليم بإيدك.</p>
+ ${resume(db)}${s||tl.next?BondqSeason.advice(s?.id||tl.next.sid,tl):""}
+ <p class="meta section">النماذج تدريبية من الملازم وصياغات مشابهة. في الأعمال الإلكترونية بنستخدم بنك المادة السابق. فيه ٢٠٠ نموذج مرقم لكل مادة، وبعض الأسئلة بتتكرر.</p>
  <div class="sp-cards ${s?"sp-single":""}">${list.map(x=>card(x,db)).join("")}</div>
  <div class="row section">${jump("settings","مواعيد المراجعات والامتحانات") }${jump("practice/all","بنك الأسئلة")}</div>`;
 }
@@ -315,7 +298,7 @@ function takeaway(r,byQ,statuses){
  const weak=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,3);
  return `<div class="card section"><h2>${statuses.includes("pending")?"صحّحي المقالي الأول":weak.length?"ارجعي للأفكار دي":"بعد المحاولة"}</h2>
  ${weak.map(([id,n])=>`<div class="sp-line spread"><a href="${path(byId[id].sid,"u/"+id)}">${E(byId[id].title)}</a><small>${n} للمراجعة</small></div>`).join("")}
- <div class="row sp-nav">${statuses.some(x=>x==="wrong"||x==="help"||x==="skip")?btn("weak","أسئلة شبيهة لغلطاتي",bySubject[r.sid]?r.sid:"all"):""}${jump("finals","محاكاة الفاينل")}</div></div>`;
+ <div class="row sp-nav">${statuses.some(x=>x==="wrong"||x==="help"||x==="skip")?btn("weak","الغلطات وأسئلة شبيهة",bySubject[r.sid]?r.sid:"all"):""}${jump("finals","محاكاة الفاينل")}</div></div>`;
 }
 function addLesson(seg){
  if(seg[3]!=="iti-1"||seg[0]!=="s"||seg[2]!=="u")return;
@@ -326,5 +309,5 @@ function addLesson(seg){
  <p>لو زوّدنا سرعة قارئ الباركود، البيع لسه بنفس الطريقة. ده تحسين مستمر. لو الاشتراك الرقمي حلّ محل شراء كل كتاب لفئة من القرّاء، طريقة البيع نفسها اتغيّرت جذريًا.</p>
  ${btn("sheet","جرّبي أسئلة الشيت","iti","",true)}</details>`);
 }
-window.BondqSprint={lessonFor,examOf,papers,build,clean,readForm,form,plan,home,finals,next,choose,takeaway,addLesson,schedule};
+window.BondqSprint={lessonFor,examOf,papers,build,clean,readForm,form,plan:BondqSeason.plan,home:BondqSeason.home,finals,next,choose,takeaway,addLesson,schedule};
 })();

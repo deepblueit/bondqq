@@ -669,6 +669,7 @@ explainArchive("stats",{
 function archiveOpener(q){return archiveNotes.get(q.id);}
 
 function intro(q,pick){
+ if(q.kind==='revision')return q.brief;
  if(q.id==="dec26-risk-mcq-2"&&q.choices[pick]&&Number(pick)!==q.answer){
   const path=scenes["risk-2"].paths.find(p=>p[0]===q.choices[pick]);
   return path[3]+" الـ UPS فيه بطارية بتديكي وقت تحفظي شغلك وتقفلي الجهاز.";
@@ -767,6 +768,7 @@ function again(b){
  showIfNeeded(out);
 }
 function lab(q,includeRepeat=false){
+ if(q.kind==='revision')return BondqSeason.diagrams(q)+BondqSeason.simulator(q)+(includeRepeat?repeat(q):'');
  const id=unit(q),d=scenes[id],math=BondqNumbers.forQuestion(q);
  const more=d?`<details class="bp-more"><summary>${q.id===ups?"جربي انقطاع الكهرباء":"موقف من الدرس · "+d.title}</summary>${scene(id)}${math?"":BondqNumbers.lesson(id)}</details>`:"";
  return math+(includeRepeat?repeat(q):"")+more;

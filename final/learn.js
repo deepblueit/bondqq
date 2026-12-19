@@ -397,6 +397,10 @@ function plain(text){
 }
 function rich(v){
  const x=String(v??"");
+ // An isolated equation stays in one left-to-right context, even on narrow screens.
+ if(x.includes("\u2066")&&x.includes("\u2069")){
+  return x.split(/\u2066([^\u2066\u2069]*)\u2069/g).map((s,i)=>i%2?math(s):rich(s.replace(/[\u2066\u2069]/g,""))).join("");
+ }
  if(x.includes("$")&&(/\\[a-z]+/.test(x)||/\$[^$]+\$/.test(x)))return x.split(/(\$\$[^$]*\$\$|\$[^$]*\$)/g).map(s=>s.startsWith("$")?math(plain(s)):e(plain(s))).join("").replace(/\n/g,"<br>");
  return x.split(/([A-Za-z0-9μσλΣα√βπ₀₁²³⁴+\-−=÷×%><≤≥≈()/.\s^_*∩∪|]+)/g).map((s,i)=>i%2&&/[A-Za-z0-9μσλΣα√]/.test(s)?s.replace(/^(\s*)([\s\S]*?)(\s*)$/,(_,l,m,r)=>l+math(m)+r):e(s)).join("").replace(/\n/g,"<br>");
 }
